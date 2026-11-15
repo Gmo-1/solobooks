@@ -69,6 +69,9 @@ def ejecutar_scraping(db: Session = Depends(get_db)):
 
     resultado["cambios"] = cambios
     resultado["total_cambios"] = len(cambios)
+    from app.routes.alertas import evaluar_alertas_activas
+    alertas_disparadas = evaluar_alertas_activas(db)
+    resultado["alertas_disparadas"] = alertas_disparadas
     return resultado
 
 
@@ -89,6 +92,9 @@ def editar_precio(datos: EdicionPrecio, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(registro)
 
+    from app.routes.alertas import evaluar_alertas_activas
+    alertas_disparadas = evaluar_alertas_activas(db)
+
     return {
         "mensaje": "Precio y disponibilidad actualizados",
         "historial_id": registro.id,
@@ -97,6 +103,7 @@ def editar_precio(datos: EdicionPrecio, db: Session = Depends(get_db)):
         "precio_anterior": precio_original,
         "precio_nuevo": registro.precio,
         "stock": registro.stock,
+        "alertas_disparadas": len(alertas_disparadas),
     }
 
 

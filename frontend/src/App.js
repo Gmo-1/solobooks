@@ -4,7 +4,7 @@ import './App.css';
 
 const API_URL = 'http://localhost:8000';
 
-// Iconos SVG limpios y profesionales (sin emojis)
+// Iconos SVG limpios y profesionales
 const IconSearch = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <circle cx="11" cy="11" r="8"></circle>
@@ -61,7 +61,32 @@ const IconChart = () => (
   </svg>
 );
 
-// Componente SVG de Gráfico de Evolución Histórica de Precios (RF-06 - Sprint 2)
+const IconBell = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+    <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+  </svg>
+);
+
+const COLORES_TIENDA = {
+  buscalibre: '#3b82f6',
+  antartica: '#f59e0b',
+  'feria chilena del libro': '#10b981',
+  contrapunto: '#ec4899',
+  'ebooks patagonia': '#8b5cf6',
+};
+
+const obtenerClaseTienda = (nombre = '') => {
+  const n = nombre.toLowerCase();
+  if (n.includes('buscalibre')) return 'buscalibre';
+  if (n.includes('antartica')) return 'antartica';
+  if (n.includes('feria')) return 'feria';
+  if (n.includes('contrapunto')) return 'contrapunto';
+  if (n.includes('patagonia') || n.includes('ebook')) return 'patagonia';
+  return 'buscalibre';
+};
+
+// Componente SVG de Gráfico de Evolución Histórica de Precios (RF-06 - 5 Tiendas)
 const GraficoEvolucionPrecios = ({ seriesPorTienda, formatearPrecio }) => {
   const tiendas = Object.keys(seriesPorTienda || {});
   if (tiendas.length === 0) return null;
@@ -74,16 +99,16 @@ const GraficoEvolucionPrecios = ({ seriesPorTienda, formatearPrecio }) => {
 
   const minVal = Math.min(...todosPuntos);
   const maxVal = Math.max(...todosPuntos);
-  const paddingVal = Math.max(1500, Math.round((maxVal - minVal) * 0.25));
+  const paddingVal = Math.max(1500, Math.round((maxVal - minVal) * 0.22));
   const yMin = Math.max(0, minVal - paddingVal);
   const yMax = maxVal + paddingVal;
 
-  const width = 680;
-  const height = 235;
-  const padLeft = 78;
+  const width = 700;
+  const height = 245;
+  const padLeft = 80;
   const padRight = 56;
   const padTop = 28;
-  const padBottom = 40;
+  const padBottom = 42;
   const chartW = width - padLeft - padRight;
   const chartH = height - padTop - padBottom;
 
@@ -97,23 +122,18 @@ const GraficoEvolucionPrecios = ({ seriesPorTienda, formatearPrecio }) => {
     return padTop + chartH - ((precio - yMin) / (yMax - yMin)) * chartH;
   };
 
-  const colores = {
-    buscalibre: '#3b82f6',
-    antartica: '#f59e0b',
-  };
-
   const nivelesY = [yMin, Math.round((yMin + yMax) / 2), yMax];
 
   return (
     <div className="chart-container">
       <div className="chart-header-bar">
-        <span className="chart-title">Gráfico comparativo de evolución de precios (CLP)</span>
+        <span className="chart-title">Gráfico comparativo de evolución de precios (CLP · 5 Librerías)</span>
         <div className="chart-legend">
           {tiendas.map((t) => (
             <span key={t} className="legend-item">
               <span
                 className="legend-dot"
-                style={{ backgroundColor: colores[t.toLowerCase()] || '#10b981' }}
+                style={{ backgroundColor: COLORES_TIENDA[t.toLowerCase()] || '#10b981' }}
               ></span>
               {t}
             </span>
@@ -122,7 +142,6 @@ const GraficoEvolucionPrecios = ({ seriesPorTienda, formatearPrecio }) => {
       </div>
 
       <svg viewBox={`0 0 ${width} ${height}`} className="price-history-svg">
-        {/* Líneas guía horizontales */}
         {nivelesY.map((val, i) => {
           const y = getY(val);
           return (
@@ -148,7 +167,6 @@ const GraficoEvolucionPrecios = ({ seriesPorTienda, formatearPrecio }) => {
           );
         })}
 
-        {/* Etiquetas del eje X (Capturas cronológicas) */}
         {Array.from({ length: maxLen }).map((_, idx) => {
           const x = getX(idx, maxLen);
           const etiqueta = idx === maxLen - 1 ? 'Actual (Vigente)' : `Captura #${idx + 1}`;
@@ -166,10 +184,9 @@ const GraficoEvolucionPrecios = ({ seriesPorTienda, formatearPrecio }) => {
           );
         })}
 
-        {/* Líneas y puntos por cada tienda */}
-        {tiendas.map((t) => {
+        {tiendas.map((t, tIdx) => {
           const pts = seriesPorTienda[t] || [];
-          const color = colores[t.toLowerCase()] || '#10b981';
+          const color = COLORES_TIENDA[t.toLowerCase()] || '#10b981';
           const coords = pts.map((pt, idx) => ({
             x: getX(idx, pts.length),
             y: getY(pt.precio),
@@ -183,7 +200,7 @@ const GraficoEvolucionPrecios = ({ seriesPorTienda, formatearPrecio }) => {
                 <polyline
                   fill="none"
                   stroke={color}
-                  strokeWidth="3"
+                  strokeWidth="2.8"
                   points={pointsStr}
                 />
               )}
@@ -192,21 +209,23 @@ const GraficoEvolucionPrecios = ({ seriesPorTienda, formatearPrecio }) => {
                   <circle
                     cx={c.x}
                     cy={c.y}
-                    r="5"
+                    r="4.5"
                     fill={color}
                     stroke="#0f172a"
-                    strokeWidth="2"
+                    strokeWidth="1.8"
                   />
-                  <text
-                    x={c.x}
-                    y={t.toLowerCase() === 'antartica' ? c.y + 18 : c.y - 11}
-                    textAnchor="middle"
-                    fontSize="10.5"
-                    fontWeight="700"
-                    fill={color}
-                  >
-                    {formatearPrecio(c.precio)}
-                  </text>
+                  {idx === coords.length - 1 && (
+                    <text
+                      x={c.x}
+                      y={tIdx % 2 === 0 ? c.y - 9 : c.y + 16}
+                      textAnchor="middle"
+                      fontSize="10"
+                      fontWeight="700"
+                      fill={color}
+                    >
+                      {formatearPrecio(c.precio)}
+                    </text>
+                  )}
                 </g>
               ))}
             </g>
@@ -222,11 +241,13 @@ function App() {
   const [vistaActiva, setVistaActiva] = useState(vistaInicial);
   const [busqueda, setBusqueda] = useState(() => new URLSearchParams(window.location.search).get('q') || '');
 
-  // Estados de filtrado y ordenamiento (RF-05 - Sprint 2)
+  // Estados de filtrado y ordenamiento (RF-05 - ComboBox de Tienda + Selector de Formato)
   const [tiendaFiltro, setTiendaFiltro] = useState('todas');
+  const [formatoFiltro, setFormatoFiltro] = useState('todos');
   const [precioMaxFiltro, setPrecioMaxFiltro] = useState('todos');
   const [soloOfertasFiltro, setSoloOfertasFiltro] = useState(false);
   const [ordenarPor, setOrdenarPor] = useState('relevancia');
+  const [listaTiendas, setListaTiendas] = useState([]);
 
   const [libros, setLibros] = useState([]);
   const [cargandoLibros, setCargandoLibros] = useState(false);
@@ -238,8 +259,22 @@ function App() {
   const [editando, setEditando] = useState(null);
   const [guardandoPrecio, setGuardandoPrecio] = useState(false);
 
-  // Estado para consultar evolución e historial de precios de un libro (RF-06)
+  // Estado para consultar evolución e historial de precios de un libro (RF-06) + Filtros y Paginación
   const [historialActivo, setHistorialActivo] = useState(null);
+  const [histTiendaFiltro, setHistTiendaFiltro] = useState('todas');
+  const [histFormatoFiltro, setHistFormatoFiltro] = useState('todos');
+  const [histFechaFiltro, setHistFechaFiltro] = useState('');
+  const [histPrecioMax, setHistPrecioMax] = useState('');
+  const [histPagina, setHistPagina] = useState(1);
+  const FILAS_POR_PAGINA = 6;
+
+  // Estado para sistema de alertas de precios por correo (RF-07 y RF-08 - Sprint 3)
+  const [modalAlertaLibro, setModalAlertaLibro] = useState(null);
+  const [emailAlerta, setEmailAlerta] = useState('');
+  const [precioMetaAlerta, setPrecioMetaAlerta] = useState('');
+  const [enviandoAlerta, setEnviandoAlerta] = useState(false);
+  const [mensajeAlerta, setMensajeAlerta] = useState(null);
+  const [alertasRegistradas, setAlertasRegistradas] = useState([]);
 
   const [metricas, setMetricas] = useState({
     total_libros: 0,
@@ -255,6 +290,24 @@ function App() {
       setMetricas(res.data);
     } catch (error) {
       console.error('Error cargando métricas:', error);
+    }
+  };
+
+  const cargarTiendas = async () => {
+    try {
+      const res = await axios.get(`${API_URL}/libros/tiendas`);
+      setListaTiendas(res.data || []);
+    } catch (error) {
+      console.error('Error cargando tiendas:', error);
+    }
+  };
+
+  const cargarAlertas = async () => {
+    try {
+      const res = await axios.get(`${API_URL}/alertas/`);
+      setAlertasRegistradas(res.data || []);
+    } catch (error) {
+      console.error('Error cargando alertas:', error);
     }
   };
 
@@ -283,6 +336,8 @@ function App() {
     const qInicial = params.get('q') || '';
     const histId = params.get('historial');
     cargarMetricas();
+    cargarTiendas();
+    cargarAlertas();
     buscarLibros(qInicial);
     if (histId) {
       axios
@@ -300,6 +355,7 @@ function App() {
   const handleLimpiarBusqueda = () => {
     setBusqueda('');
     setTiendaFiltro('todas');
+    setFormatoFiltro('todos');
     setPrecioMaxFiltro('todos');
     setSoloOfertasFiltro(false);
     setOrdenarPor('relevancia');
@@ -313,19 +369,21 @@ function App() {
     try {
       const res = await axios.post(`${API_URL}/admin/scraping/ejecutar`);
       const r = res.data.resultados || {};
-      const bl = r.Buscalibre?.libros_extraidos || 0;
-      const ant = r.Antartica?.libros_extraidos || 0;
+      const totalTiendasOk = Object.values(r).filter((v) => v.estado === 'exitoso').length;
       const cambios = res.data.cambios || [];
+      const alertasDisp = res.data.alertas_disparadas || [];
       setCambiosDetectados(cambios);
       setMensajeScraping({
         tipo: 'exito',
-        texto: `Sincronización completada: Se actualizaron ${bl} libros de Buscalibre y ${ant} de Antártica.${
+        texto: `Sincronización completada en ${totalTiendasOk} librerías chilenas (Buscalibre, Antártica, Feria Chilena del Libro, Contrapunto y Ebooks Patagonia).${
           cambios.length > 0
-            ? ` Se detectaron ${cambios.length} variación(es) de precio respecto a la extracción anterior.`
-            : ' Todos los precios se mantuvieron sin variación.'
+            ? ` Se detectaron ${cambios.length} variación(es) de precio y se dispararon ${alertasDisp.length} alerta(s) por correo.`
+            : ' Todos los precios se encuentran sincronizados.'
         }`,
       });
       await cargarMetricas();
+      await cargarTiendas();
+      await cargarAlertas();
       await buscarLibros(busqueda);
     } catch (error) {
       setMensajeScraping({
@@ -366,6 +424,7 @@ function App() {
         texto: `Datos de ${editando.tiendaNombre} actualizados (${formatearPrecio(nuevoPrecio)} · ${editando.stock ? 'Disponible' : 'Sin stock'}). Al presionar "Sincronizar Precios Ahora", el scraper extraerá el estado y precio real de la tienda.`,
       });
       setEditando(null);
+      await cargarAlertas();
       await buscarLibros(busqueda);
     } catch (err) {
       setMensajeScraping({
@@ -377,16 +436,66 @@ function App() {
     }
   };
 
-  const handleVerHistorial = async (libro) => {
-    if (historialActivo && historialActivo.libro_id === libro.id) {
+  const handleVerHistorial = async (libroIdOrObj) => {
+    const id = typeof libroIdOrObj === 'object' ? libroIdOrObj.id : libroIdOrObj;
+    if (historialActivo && historialActivo.libro_id === id) {
       setHistorialActivo(null);
       return;
     }
     try {
-      const res = await axios.get(`${API_URL}/libros/${libro.id}/historial`);
+      const res = await axios.get(`${API_URL}/libros/${id}/historial`);
+      setHistTiendaFiltro('todas');
+      setHistFormatoFiltro('todos');
+      setHistFechaFiltro('');
+      setHistPrecioMax('');
+      setHistPagina(1);
       setHistorialActivo(res.data);
     } catch (err) {
       console.error('Error cargando historial:', err);
+    }
+  };
+
+  const handleAbrirModalAlerta = (libro) => {
+    const preciosValidos = (libro.precios || []).filter((p) => p.precio > 0 && p.stock !== false).map((p) => p.precio);
+    const menor = preciosValidos.length > 0 ? Math.min(...preciosValidos) : 10000;
+    setModalAlertaLibro(libro);
+    setPrecioMetaAlerta(String(Math.max(1000, Math.round(menor * 0.9))));
+    setMensajeAlerta(null);
+  };
+
+  const handleSuscribirAlerta = async (e) => {
+    e.preventDefault();
+    if (!modalAlertaLibro || !emailAlerta.trim()) return;
+    setEnviandoAlerta(true);
+    setMensajeAlerta(null);
+    try {
+      const payload = {
+        libro_id: modalAlertaLibro.id,
+        email: emailAlerta.trim(),
+        precio_objetivo: precioMetaAlerta ? parseFloat(precioMetaAlerta) : null,
+      };
+      const res = await axios.post(`${API_URL}/alertas/suscribir`, payload);
+      setMensajeAlerta({
+        tipo: 'exito',
+        texto: res.data.mensaje,
+      });
+      await cargarAlertas();
+    } catch (err) {
+      setMensajeAlerta({
+        tipo: 'error',
+        texto: err.response?.data?.detail || 'No fue posible registrar la alerta de precio.',
+      });
+    } finally {
+      setEnviandoAlerta(false);
+    }
+  };
+
+  const handleEliminarAlerta = async (alertaId) => {
+    try {
+      await axios.delete(`${API_URL}/alertas/${alertaId}`);
+      await cargarAlertas();
+    } catch (err) {
+      console.error('Error eliminando alerta:', err);
     }
   };
 
@@ -417,14 +526,21 @@ function App() {
     );
   };
 
-  // Aplicación de filtros multi-criterio y ordenamiento (RF-05 - Sprint 2)
+  // Aplicación de filtros multi-criterio (ComboBox de Tienda, Formato Físico/Digital, Precio máx y Ordenamiento)
   const librosFiltrados = libros
-    .filter((libro) => {
-      const precios = libro.precios || [];
+    .map((libro) => {
+      let precios = (libro.precios || []).slice();
       if (tiendaFiltro !== 'todas') {
-        const tieneTienda = precios.some((p) => p.tienda.toLowerCase() === tiendaFiltro.toLowerCase());
-        if (!tieneTienda) return false;
+        precios = precios.filter((p) => p.tienda.toLowerCase() === tiendaFiltro.toLowerCase());
       }
+      if (formatoFiltro !== 'todos') {
+        precios = precios.filter((p) => (p.formato || 'fisico').toLowerCase() === formatoFiltro.toLowerCase());
+      }
+      return { ...libro, preciosFiltrados: precios };
+    })
+    .filter((libro) => {
+      const precios = libro.preciosFiltrados || [];
+      if (precios.length === 0) return false;
       if (precioMaxFiltro !== 'todos') {
         const maxVal = parseFloat(precioMaxFiltro);
         const preciosValidos = precios.map((p) => p.precio).filter((v) => v > 0);
@@ -439,14 +555,16 @@ function App() {
     })
     .slice()
     .sort((a, b) => {
-      const minA = Math.min(...(a.precios || []).map((p) => p.precio), Infinity);
-      const minB = Math.min(...(b.precios || []).map((p) => p.precio), Infinity);
-      const maxA = Math.max(...(a.precios || []).map((p) => p.precio), 0);
-      const maxB = Math.max(...(b.precios || []).map((p) => p.precio), 0);
+      const pA = a.preciosFiltrados || [];
+      const pB = b.preciosFiltrados || [];
+      const minA = Math.min(...pA.map((p) => p.precio), Infinity);
+      const minB = Math.min(...pB.map((p) => p.precio), Infinity);
+      const maxA = Math.max(...pA.map((p) => p.precio), 0);
+      const maxB = Math.max(...pB.map((p) => p.precio), 0);
       const ahorroA = maxA - minA;
       const ahorroB = maxB - minB;
-      const bajaA = Math.min(...(a.precios || []).map((p) => p.variacion || 0), 0);
-      const bajaB = Math.min(...(b.precios || []).map((p) => p.variacion || 0), 0);
+      const bajaA = Math.min(...pA.map((p) => p.variacion || 0), 0);
+      const bajaB = Math.min(...pB.map((p) => p.variacion || 0), 0);
 
       if (ordenarPor === 'mejor_precio') return minA - minB;
       if (ordenarPor === 'mayor_ahorro') return ahorroB - ahorroA;
@@ -454,6 +572,39 @@ function App() {
       if (ordenarPor === 'titulo_asc') return (a.titulo || '').localeCompare(b.titulo || '');
       return 0;
     });
+
+  // Filtrado y paginación del registro cronológico de extracciones (Refinamiento #3 del Profesor)
+  const registrosHistorialFiltrados = (historialActivo?.registros || []).filter((reg) => {
+    if (histTiendaFiltro !== 'todas' && reg.tienda.toLowerCase() !== histTiendaFiltro.toLowerCase()) {
+      return false;
+    }
+    if (histFormatoFiltro !== 'todos' && (reg.formato || 'fisico').toLowerCase() !== histFormatoFiltro.toLowerCase()) {
+      return false;
+    }
+    if (histPrecioMax && !isNaN(parseFloat(histPrecioMax)) && reg.precio > parseFloat(histPrecioMax)) {
+      return false;
+    }
+    if (histFechaFiltro.trim()) {
+      const fTexto = formatearFecha(reg.fecha).toLowerCase();
+      const isoTexto = (reg.fecha || '').toLowerCase();
+      const qFecha = histFechaFiltro.trim().toLowerCase();
+      if (!fTexto.includes(qFecha) && !isoTexto.includes(qFecha)) {
+        return false;
+      }
+    }
+    return true;
+  });
+
+  const totalPaginasHist = Math.max(1, Math.ceil(registrosHistorialFiltrados.length / FILAS_POR_PAGINA));
+  const paginaSegura = Math.min(histPagina, totalPaginasHist);
+  const registrosPaginados = registrosHistorialFiltrados.slice(
+    (paginaSegura - 1) * FILAS_POR_PAGINA,
+    paginaSegura * FILAS_POR_PAGINA
+  );
+
+  const opcionesTiendas = listaTiendas.length > 0
+    ? listaTiendas.map((t) => t.nombre)
+    : ['Buscalibre', 'Antartica', 'Feria Chilena del Libro', 'Contrapunto', 'Ebooks Patagonia'];
 
   return (
     <div className="app-layout">
@@ -466,11 +617,10 @@ function App() {
             </div>
             <div>
               <h1>Solobooks</h1>
-              <span className="brand-badge">Comparador de Precios</span>
+              <span className="brand-badge">Comparador Inteligente · 5 Librerías</span>
             </div>
           </div>
 
-          {/* Selector de Vistas */}
           <nav className="nav-tabs">
             <button
               className={`nav-tab-btn ${vistaActiva === 'catalogo' ? 'active' : ''}`}
@@ -482,32 +632,28 @@ function App() {
               className={`nav-tab-btn ${vistaActiva === 'admin' ? 'active' : ''}`}
               onClick={() => setVistaActiva('admin')}
             >
-              Panel de Control
+              Panel de Control ({alertasRegistradas.length} Alertas)
             </button>
           </nav>
 
           <div className="header-status">
-            <span className="status-indicator"></span> Sistema en línea
+            <span className="status-indicator"></span> IA TF-IDF + 5 Tiendas Activas
           </div>
         </div>
       </header>
 
-      {/* Contenido Principal */}
       <main className="main-container">
         {vistaActiva === 'catalogo' ? (
-          /* ========================================================== */
-          /* VISTA 1: CATÁLOGO, FILTROS MULTI-CRITERIO Y COMPARADOR      */
-          /* ========================================================== */
           <section className="catalog-view">
             <div className="hero-search-section">
-              <h2>Encuentra el mejor precio en libros en Chile</h2>
-              <p>Compara ofertas en tiempo real entre librerías nacionales sin perder tiempo navegando sitio por sitio.</p>
+              <h2>Encuentra el mejor precio en libros físicos y digitales en Chile</h2>
+              <p>Compara en tiempo real entre 5 librerías nacionales con normalización ISBN-13, búsqueda inteligente con IA (scikit-learn) y alertas de rebaja por correo.</p>
 
               <form className="search-bar-box" onSubmit={handleBuscar}>
                 <span className="search-icon"><IconSearch /></span>
                 <input
                   type="text"
-                  placeholder="Buscar por título, autor, editorial o ISBN (ej. Harry Potter, Salamandra, 1984)..."
+                  placeholder="Buscar por título, autor, temática, editorial o ISBN (ej. Harry Potter, distopía, 9788498382662)..."
                   value={busqueda}
                   onChange={(e) => setBusqueda(e.target.value)}
                 />
@@ -517,33 +663,38 @@ function App() {
                   </button>
                 )}
                 <button type="submit" className="btn-search">
-                  Buscar
+                  Buscar con IA
                 </button>
               </form>
 
-              {/* Barra de Filtros RF-05 (Tienda, Rango de Precio, Ofertas y Ordenamiento) */}
+              {/* Barra de Filtros RF-05 con ComboBox de Tienda y Selector de Formato */}
               <div className="filter-chips">
-                <span className="filter-label">Tienda:</span>
-                <button
-                  className={`chip ${tiendaFiltro === 'todas' ? 'active' : ''}`}
-                  onClick={() => setTiendaFiltro('todas')}
+                <span className="filter-label">Librería (ComboBox):</span>
+                <select
+                  className="filter-select"
+                  value={tiendaFiltro}
+                  onChange={(e) => setTiendaFiltro(e.target.value)}
+                  aria-label="Seleccionar librería"
                 >
-                  Todas ({libros.length})
-                </button>
-                <button
-                  className={`chip ${tiendaFiltro === 'buscalibre' ? 'active' : ''}`}
-                  onClick={() => setTiendaFiltro('buscalibre')}
-                >
-                  Buscalibre
-                </button>
-                <button
-                  className={`chip ${tiendaFiltro === 'antartica' ? 'active' : ''}`}
-                  onClick={() => setTiendaFiltro('antartica')}
-                >
-                  Antártica
-                </button>
+                  <option value="todas">Todas las librerías ({opcionesTiendas.length})</option>
+                  {opcionesTiendas.map((nombreT) => (
+                    <option key={nombreT} value={nombreT.toLowerCase()}>
+                      {nombreT}
+                    </option>
+                  ))}
+                </select>
 
-                <span className="filter-divider">|</span>
+                <span className="filter-label">Formato:</span>
+                <select
+                  className="filter-select"
+                  value={formatoFiltro}
+                  onChange={(e) => setFormatoFiltro(e.target.value)}
+                  aria-label="Seleccionar formato"
+                >
+                  <option value="todos">Todos (Físico y Digital)</option>
+                  <option value="fisico">Solo Físico (Papel)</option>
+                  <option value="digital">Solo Digital (ePub / PDF)</option>
+                </select>
 
                 <span className="filter-label">Precio máx:</span>
                 <select
@@ -563,7 +714,7 @@ function App() {
                   value={ordenarPor}
                   onChange={(e) => setOrdenarPor(e.target.value)}
                 >
-                  <option value="relevancia">Destacados</option>
+                  <option value="relevancia">Relevancia IA (TF-IDF)</option>
                   <option value="mejor_precio">Menor precio</option>
                   <option value="mayor_ahorro">Mayor ahorro entre tiendas</option>
                   <option value="mayor_baja">Mayor baja histórica</option>
@@ -580,15 +731,14 @@ function App() {
               </div>
             </div>
 
-            {/* Resultados de la búsqueda */}
             <div className="results-header">
               <h3>
                 {cargandoLibros
                   ? 'Buscando en catálogo...'
-                  : `Libros disponibles (${librosFiltrados.length})`}
+                  : `Libros encontrados (${librosFiltrados.length})`}
               </h3>
               {busqueda && (
-                <span className="query-tag">Búsqueda: "{busqueda}"</span>
+                <span className="query-tag">Motor IA scikit-learn activo para: "{busqueda}"</span>
               )}
             </div>
 
@@ -607,21 +757,39 @@ function App() {
             ) : (
               <div className="books-grid">
                 {librosFiltrados.map((libro) => {
-                  const preciosValidos = (libro.precios || [])
+                  const listaPrecios = libro.preciosFiltrados || libro.precios || [];
+                  const preciosValidos = listaPrecios
                     .filter((p) => p.precio && p.precio > 0 && p.stock !== false)
                     .map((p) => p.precio);
                   const menorPrecio = preciosValidos.length > 0 ? Math.min(...preciosValidos) : null;
                   const mayorPrecio = preciosValidos.length > 1 ? Math.max(...preciosValidos) : null;
                   const ahorro = menorPrecio && mayorPrecio ? mayorPrecio - menorPrecio : 0;
-                  const tiendaMasBarata = (libro.precios || []).find((p) => p.precio === menorPrecio && p.stock !== false)?.tienda;
+                  const tiendaMasBarata = listaPrecios.find((p) => p.precio === menorPrecio && p.stock !== false)?.tienda;
+                  const portadaSrc = libro.imagen_url || (libro.isbn ? `/covers/${libro.isbn}.jpg` : null);
 
                   return (
                     <article key={libro.id} className="book-card">
                       <div className="book-cover-placeholder">
-                        <IconBook />
+                        {portadaSrc ? (
+                          <img
+                            src={portadaSrc}
+                            alt={`Portada de ${libro.titulo}`}
+                            className="book-cover-img"
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                            }}
+                          />
+                        ) : (
+                          <IconBook />
+                        )}
                         {ahorro > 0 && (
                           <span className="savings-ribbon">
                             Ahorra {formatearPrecio(ahorro)} en {tiendaMasBarata}
+                          </span>
+                        )}
+                        {busqueda && libro.score_ia && (
+                          <span className="ia-match-badge">
+                            IA TF-IDF: {libro.score_ia}%
                           </span>
                         )}
                       </div>
@@ -631,25 +799,29 @@ function App() {
 
                         <div className="book-meta">
                           <span><strong>Editorial:</strong> {libro.editorial || 'No informada'}</span>
-                          {libro.isbn && <span><strong>ISBN:</strong> {libro.isbn}</span>}
+                          {libro.isbn && <span><strong>ISBN-13:</strong> {libro.isbn}</span>}
                         </div>
 
-                        {/* Precios comparados */}
                         <div className="prices-comparison-box">
-                          <span className="comparison-title">Precios comparados:</span>
-                          {libro.precios && libro.precios.length > 0 ? (
-                            libro.precios.map((p, idx) => {
+                          <span className="comparison-title">Precios comparados ({listaPrecios.length} tiendas):</span>
+                          {listaPrecios.length > 0 ? (
+                            listaPrecios.map((p, idx) => {
                               const disponible = p.stock !== false;
                               const esElMejor = disponible && menorPrecio && p.precio === menorPrecio;
+                              const claseTienda = obtenerClaseTienda(p.tienda);
+                              const esDigital = (p.formato || 'fisico').toLowerCase() === 'digital';
                               return (
                                 <div
                                   key={idx}
-                                  className={`store-price-row ${p.tienda.toLowerCase()} ${esElMejor ? 'best-price' : ''}`}
+                                  className={`store-price-row ${claseTienda} ${esElMejor ? 'best-price' : ''}`}
                                   style={!disponible ? { opacity: 0.65 } : undefined}
                                 >
                                   <div className="store-price-top">
                                     <div className="store-name-group">
                                       <span className="store-name">{p.tienda}</span>
+                                      <span className={`format-pill ${esDigital ? 'digital' : 'fisico'}`}>
+                                        {esDigital ? 'eBook' : 'Físico'}
+                                      </span>
                                       {esElMejor && <span className="best-tag">Mejor precio</span>}
                                     </div>
                                     <span className="store-price-value">
@@ -687,14 +859,23 @@ function App() {
                             <p className="no-prices">Sin precios registrados</p>
                           )}
 
-                          {/* Botón RF-06: Ver gráfico de evolución e historial de precios */}
-                          <button
-                            type="button"
-                            className="btn-card-history"
-                            onClick={() => handleVerHistorial(libro)}
-                          >
-                            <IconChart /> Ver evolución e historial de precios
-                          </button>
+                          <div className="card-actions-row">
+                            <button
+                              type="button"
+                              className="btn-card-history"
+                              onClick={() => handleVerHistorial(libro)}
+                            >
+                              <IconChart /> Evolución e historial
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-card-alert"
+                              onClick={() => handleAbrirModalAlerta(libro)}
+                              title="Recibir alerta por correo cuando baje de precio"
+                            >
+                              <IconBell /> Alerta de precio
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </article>
@@ -705,10 +886,9 @@ function App() {
           </section>
         ) : (
           /* ========================================================== */
-          /* VISTA 2: PANEL DE CONTROL                                  */
+          /* VISTA 2: PANEL DE CONTROL Y ALERTAS                        */
           /* ========================================================== */
           <section className="admin-view">
-            {/* Tarjetas de Métricas */}
             <div className="metrics-grid">
               <div className="metric-card">
                 <div className="metric-icon"><IconBook /></div>
@@ -743,12 +923,11 @@ function App() {
               </div>
             </div>
 
-            {/* Acción de Scraping */}
             <div className="action-card">
               <div className="action-card-text">
-                <h3>Sincronización de Catálogos</h3>
+                <h3>Sincronización Multi-Tienda (5 Librerías Chilenas)</h3>
                 <p>
-                  Consulta las plataformas <strong>Buscalibre</strong> y <strong>Antártica</strong> para actualizar precios y disponibilidad en tiempo real.
+                  Ejecuta el orquestador de web scraping sobre <strong>Buscalibre</strong>, <strong>Antártica</strong>, <strong>Feria Chilena del Libro</strong>, <strong>Contrapunto</strong> y <strong>Ebooks Patagonia</strong> (físico y digital) y evalúa las alertas de baja de precio.
                 </p>
               </div>
               <button
@@ -757,18 +936,16 @@ function App() {
                 disabled={cargandoScraping}
               >
                 <IconSync />
-                {cargandoScraping ? 'Sincronizando...' : 'Sincronizar Precios Ahora'}
+                {cargandoScraping ? 'Sincronizando 5 tiendas...' : 'Sincronizar Precios Ahora'}
               </button>
             </div>
 
-            {/* Banner de resultado */}
             {mensajeScraping && (
               <div className={`alert-card ${mensajeScraping.tipo}`}>
                 {mensajeScraping.texto}
               </div>
             )}
 
-            {/* Resumen de variaciones detectadas en la sincronización */}
             {cambiosDetectados.length > 0 && (
               <div className="changes-card">
                 <h4>Cambios de precio detectados en la última sincronización ({cambiosDetectados.length})</h4>
@@ -806,13 +983,74 @@ function App() {
               </div>
             )}
 
+            {/* Tabla de Alertas de Precio por Correo Electrónico (RF-07 y RF-08) */}
+            <div className="db-table-card" style={{ marginBottom: '1.5rem' }}>
+              <div className="db-table-header">
+                <div>
+                  <h3>Suscripciones de Alertas de Baja de Precio por Correo (RF-07 / RF-08)</h3>
+                  <p className="db-table-hint">
+                    Alertas configuradas por los lectores. Cuando el precio de un libro disminuye o alcanza la meta en CLP, el sistema envía y registra la notificación automáticamente.
+                  </p>
+                </div>
+              </div>
+              <div className="table-responsive">
+                <table className="custom-table compact">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Libro Monitoreado</th>
+                      <th>Correo del Lector</th>
+                      <th>Meta de Precio</th>
+                      <th>Estado / Última Notificación</th>
+                      <th>Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {alertasRegistradas.length === 0 ? (
+                      <tr>
+                        <td colSpan="6" style={{ textAlign: 'center', color: '#94a3b8' }}>
+                          No hay alertas registradas aún. Puedes crear una desde cualquier tarjeta del catálogo.
+                        </td>
+                      </tr>
+                    ) : (
+                      alertasRegistradas.map((al) => (
+                        <tr key={al.id}>
+                          <td>#{al.id}</td>
+                          <td><strong>{al.titulo}</strong></td>
+                          <td>{al.email}</td>
+                          <td>{al.precio_objetivo ? formatearPrecio(al.precio_objetivo) : 'Cualquier baja'}</td>
+                          <td>
+                            <span className={`price-delta ${al.notificada ? 'delta-down' : ''}`}>
+                              {al.notificada ? 'Notificada por Email' : 'Monitoreando'}
+                            </span>
+                            {al.ultimo_mensaje && (
+                              <span className="subtext" style={{ marginTop: '0.2rem' }}>{al.ultimo_mensaje}</span>
+                            )}
+                          </td>
+                          <td>
+                            <button
+                              type="button"
+                              className="btn-inline-cancel"
+                              onClick={() => handleEliminarAlerta(al.id)}
+                            >
+                              Eliminar
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
             {/* Tabla de Base de Datos con Edición de Precios */}
             <div className="db-table-card">
               <div className="db-table-header">
                 <div>
-                  <h3>Catálogo General de Libros</h3>
+                  <h3>Catálogo General de Libros Homologados (ISBN-13)</h3>
                   <p className="db-table-hint">
-                    Use <strong>Editar</strong> para modificar el precio vigente de una tienda. En la próxima sincronización se registrará el precio real extraído y la variación quedará visible en el catálogo y en el historial.
+                    Use <strong>Editar</strong> para simular un cambio de precio o stock en una tienda. En la próxima sincronización se registrará el valor extraído y se evaluarán las alertas de correo.
                   </p>
                 </div>
               </div>
@@ -823,7 +1061,7 @@ function App() {
                       <th>N°</th>
                       <th>Título y Autor</th>
                       <th>Editorial / ISBN</th>
-                      <th>Precios por Tienda</th>
+                      <th>Precios por Tienda (5 Librerías)</th>
                       <th>Historial</th>
                     </tr>
                   </thead>
@@ -883,7 +1121,7 @@ function App() {
                                     </form>
                                   ) : (
                                     <>
-                                      <span className={`badge ${p.tienda.toLowerCase()}`}>
+                                      <span className={`badge ${obtenerClaseTienda(p.tienda)}`}>
                                         {p.tienda}: {p.stock === false ? 'Sin stock' : formatearPrecio(p.precio)}
                                       </span>
                                       {renderVariacion(p)}
@@ -895,18 +1133,6 @@ function App() {
                                       >
                                         <IconEdit /> Editar
                                       </button>
-                                      {p.url && (
-                                        <a
-                                          href={p.url}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                          className="btn-edit-price"
-                                          style={{ textDecoration: 'none' }}
-                                          title={`Abrir página original de ${p.tienda}`}
-                                        >
-                                          Ir a tienda ↗
-                                        </a>
-                                      )}
                                     </>
                                   )}
                                 </div>
@@ -932,13 +1158,13 @@ function App() {
           </section>
         )}
 
-        {/* Modal Interactivo de Evolución Histórica de Precios (RF-06 - Sprint 2) */}
+        {/* Modal Interactivo de Evolución Histórica + Filtros + Paginación + Recomendaciones IA */}
         {historialActivo && (
           <div className="modal-overlay" onClick={() => setHistorialActivo(null)}>
             <div className="modal-history-card" onClick={(e) => e.stopPropagation()}>
               <div className="modal-history-header">
                 <div>
-                  <span className="modal-tag">RF-06 · Evolución Histórica de Precios</span>
+                  <span className="modal-tag">RF-06 · Evolución Histórica y Recomendaciones IA</span>
                   <h3>{historialActivo.titulo}</h3>
                   <p className="modal-sub">
                     Autor: {historialActivo.autor} · Editorial: {historialActivo.editorial}
@@ -954,7 +1180,6 @@ function App() {
                 </button>
               </div>
 
-              {/* Resumen de indicadores históricos del libro */}
               {historialActivo.resumen && (
                 <div className="history-kpis">
                   <div className="history-kpi-box best">
@@ -980,7 +1205,6 @@ function App() {
                 </div>
               )}
 
-              {/* Gráfico de líneas multi-tienda (Buscalibre vs Antártica) */}
               {historialActivo.series_por_tienda && (
                 <GraficoEvolucionPrecios
                   seriesPorTienda={historialActivo.series_por_tienda}
@@ -988,9 +1212,88 @@ function App() {
                 />
               )}
 
-              {/* Tabla cronológica de capturas */}
+              {/* Recomendaciones por Similitud con IA (scikit-learn TF-IDF - Objetivo Específico 4) */}
+              {historialActivo.similares_ia && historialActivo.similares_ia.length > 0 && (
+                <div className="ia-recommendations-box">
+                  <div className="ia-rec-header">
+                    <span className="modal-tag">Objetivo Específico 4 · Motor IA scikit-learn (TF-IDF + Similitud Coseno)</span>
+                    <h4>Libros similares recomendados del catálogo</h4>
+                  </div>
+                  <div className="ia-rec-grid">
+                    {historialActivo.similares_ia.map((sim) => (
+                      <div
+                        key={sim.id}
+                        className="ia-rec-card"
+                        onClick={() => handleVerHistorial(sim.id)}
+                        title="Ver historial de este libro recomendado"
+                      >
+                        <div className="ia-rec-info">
+                          <strong>{sim.titulo}</strong>
+                          <span>{sim.autor} · {sim.editorial}</span>
+                        </div>
+                        <span className="ia-sim-pill">Afinidad {sim.similitud_ia}%</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Tabla cronológica de capturas con Filtros y Paginación (Refinamiento #3 del Profesor) */}
               <div className="modal-table-section">
-                <h4>Registro cronológico de extracciones</h4>
+                <div className="history-table-header-row">
+                  <h4>Registro cronológico de extracciones ({registrosHistorialFiltrados.length} registros)</h4>
+                  <div className="history-filters-bar">
+                    <select
+                      className="history-filter-input"
+                      value={histTiendaFiltro}
+                      onChange={(e) => {
+                        setHistTiendaFiltro(e.target.value);
+                        setHistPagina(1);
+                      }}
+                    >
+                      <option value="todas">Tienda: Todas</option>
+                      {opcionesTiendas.map((t) => (
+                        <option key={t} value={t.toLowerCase()}>{t}</option>
+                      ))}
+                    </select>
+
+                    <select
+                      className="history-filter-input"
+                      value={histFormatoFiltro}
+                      onChange={(e) => {
+                        setHistFormatoFiltro(e.target.value);
+                        setHistPagina(1);
+                      }}
+                    >
+                      <option value="todos">Formato: Todos</option>
+                      <option value="fisico">Físico</option>
+                      <option value="digital">Digital</option>
+                    </select>
+
+                    <input
+                      type="number"
+                      className="history-filter-input"
+                      placeholder="Precio máx CLP..."
+                      value={histPrecioMax}
+                      onChange={(e) => {
+                        setHistPrecioMax(e.target.value);
+                        setHistPagina(1);
+                      }}
+                    />
+
+                    <input
+                      type="text"
+                      className="history-filter-input"
+                      placeholder="Filtrar fecha/hora..."
+                      value={histFechaFiltro}
+                      onChange={(e) => {
+                        setHistFechaFiltro(e.target.value);
+                        setHistPagina(1);
+                      }}
+                    />
+                  </div>
+                </div>
+
                 <table className="custom-table compact">
                   <thead>
                     <tr>
@@ -1002,28 +1305,119 @@ function App() {
                     </tr>
                   </thead>
                   <tbody>
-                    {(historialActivo.registros || []).map((reg) => (
-                      <tr key={reg.id}>
-                        <td>#{reg.id}</td>
-                        <td>
-                          <span className={`badge ${reg.tienda.toLowerCase()}`}>{reg.tienda}</span>
+                    {registrosPaginados.length === 0 ? (
+                      <tr>
+                        <td colSpan="5" style={{ textAlign: 'center', color: '#94a3b8' }}>
+                          No hay capturas que coincidan con los filtros aplicados.
                         </td>
-                        <td><strong>{formatearPrecio(reg.precio)}</strong></td>
-                        <td>{reg.formato === 'fisico' ? 'Físico' : 'Digital'}</td>
-                        <td>{formatearFecha(reg.fecha)}</td>
                       </tr>
-                    ))}
+                    ) : (
+                      registrosPaginados.map((reg) => (
+                        <tr key={reg.id}>
+                          <td>#{reg.id}</td>
+                          <td>
+                            <span className={`badge ${obtenerClaseTienda(reg.tienda)}`}>{reg.tienda}</span>
+                          </td>
+                          <td><strong>{formatearPrecio(reg.precio)}</strong></td>
+                          <td>{reg.formato === 'fisico' ? 'Físico' : 'Digital (eBook)'}</td>
+                          <td>{formatearFecha(reg.fecha)}</td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
+
+                {/* Controles de Paginación */}
+                <div className="pagination-bar">
+                  <span className="pagination-info">
+                    Mostrando página <strong>{paginaSegura}</strong> de <strong>{totalPaginasHist}</strong> ({registrosHistorialFiltrados.length} capturas totales)
+                  </span>
+                  <div className="pagination-buttons">
+                    <button
+                      type="button"
+                      className="btn-page"
+                      disabled={paginaSegura <= 1}
+                      onClick={() => setHistPagina((p) => Math.max(1, p - 1))}
+                    >
+                      ← Anterior
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-page"
+                      disabled={paginaSegura >= totalPaginasHist}
+                      onClick={() => setHistPagina((p) => Math.min(totalPaginasHist, p + 1))}
+                    >
+                      Siguiente →
+                    </button>
+                  </div>
+                </div>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* Modal de Suscripción a Alerta de Baja de Precio por Correo Electrónico (RF-07 / RF-08) */}
+        {modalAlertaLibro && (
+          <div className="modal-overlay" onClick={() => setModalAlertaLibro(null)}>
+            <div className="modal-history-card modal-alert-box" onClick={(e) => e.stopPropagation()}>
+              <div className="modal-history-header">
+                <div>
+                  <span className="modal-tag">RF-07 y RF-08 · Sistema de Alertas por Correo Electrónico</span>
+                  <h3>Crear Alerta de Precio: {modalAlertaLibro.titulo}</h3>
+                  <p className="modal-sub">
+                    Te enviaremos un correo electrónico apenas detectemos una baja de precio o cuando alcance tu monto objetivo en cualquiera de las 5 librerías.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="btn-close-modal"
+                  onClick={() => setModalAlertaLibro(null)}
+                >
+                  Cerrar ✕
+                </button>
+              </div>
+
+              <form className="alert-subscribe-form" onSubmit={handleSuscribirAlerta}>
+                <div className="form-group">
+                  <label>Correo electrónico del lector:</label>
+                  <input
+                    type="email"
+                    required
+                    placeholder="ejemplo@uandresbello.edu"
+                    value={emailAlerta}
+                    onChange={(e) => setEmailAlerta(e.target.value)}
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Precio objetivo deseado en CLP (opcional):</label>
+                  <input
+                    type="number"
+                    min="1000"
+                    step="100"
+                    placeholder="Ej: 12000"
+                    value={precioMetaAlerta}
+                    onChange={(e) => setPrecioMetaAlerta(e.target.value)}
+                  />
+                </div>
+                <div className="alert-form-actions">
+                  <button type="submit" className="btn-action" disabled={enviandoAlerta}>
+                    <IconBell /> {enviandoAlerta ? 'Activando alerta...' : 'Activar Alerta por Correo'}
+                  </button>
+                </div>
+              </form>
+
+              {mensajeAlerta && (
+                <div className={`alert-card ${mensajeAlerta.tipo}`} style={{ marginTop: '1rem', marginBottom: 0 }}>
+                  {mensajeAlerta.texto}
+                </div>
+              )}
             </div>
           </div>
         )}
       </main>
 
-      {/* Footer */}
       <footer className="main-footer">
-        <p>© 2026 Solobooks Chile — Comparador de Precios y Disponibilidad de Libros. Todos los derechos reservados.</p>
+        <p>© 2026 Solobooks Chile — Comparador Inteligente de Precios y Disponibilidad de Libros en 5 Librerías Nacionales.</p>
       </footer>
     </div>
   );

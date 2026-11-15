@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.database import engine, Base
-from app.routes import libros, admin
+from app.routes import libros, admin, alertas
 
 # Crear todas las tablas en la base de datos
 Base.metadata.create_all(bind=engine)
@@ -27,6 +27,7 @@ app.add_middleware(
 # Registrar las rutas
 app.include_router(libros.router, prefix="/libros", tags=["Libros"])
 app.include_router(admin.router, prefix="/admin", tags=["Administración"])
+app.include_router(alertas.router, prefix="/alertas", tags=["Alertas de Precio"])
 
 
 @app.get("/")

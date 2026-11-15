@@ -7,8 +7,23 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.models import Libro, HistorialPrecio, Tienda
 from app.services.normalizador import quitar_acentos
+from app.services.buscador_ia import rankear_por_similitud_ia, recomendar_libros_similares
 
 router = APIRouter()
+
+
+@router.get("/tiendas")
+def listar_tiendas(db: Session = Depends(get_db)):
+    """Retorna la lista de librerías activas registradas en PostgreSQL para poblar el ComboBox."""
+    tiendas = db.query(Tienda).filter(Tienda.activa == True).order_by(Tienda.id.asc()).all()
+    return [
+        {
+            "id": t.id,
+            "nombre": t.nombre,
+            "url_base": t.url_base,
+        }
+        for t in tiendas
+    ]
 
 
 def precios_actuales_por_tienda(db: Session, libro_id: int) -> list:
@@ -43,9 +58,19 @@ def precios_actuales_por_tienda(db: Session, libro_id: int) -> list:
         titulo_limpio_busqueda = re.sub(r"[:\-–—]+", " ", titulo_libro)
         titulo_limpio_busqueda = re.sub(r"\s+", " ", titulo_limpio_busqueda).strip()
 
-        if nombre.lower() == "buscalibre":
+        nombre_low = nombre.lower()
+        if "buscalibre" in nombre_low:
             query_bl = urllib.parse.quote(f"{titulo_limpio_busqueda} {editorial_libro}".strip())
             url_final = actual.url_producto or f"https://www.buscalibre.cl/libros/search?q={query_bl}"
+        elif "feria" in nombre_low:
+            query_fc = urllib.parse.quote(titulo_limpio_busqueda)
+            url_final = actual.url_producto or f"https://www.feriachilenadellibro.cl/?s={query_fc}&post_type=product"
+        elif "contrapunto" in nombre_low:
+            query_cp = urllib.parse.quote(titulo_limpio_busqueda)
+            url_final = actual.url_producto or f"https://www.contrapunto.cl/buscar?controller=search&s={query_cp}"
+        elif "patagonia" in nombre_low or "ebook" in nombre_low:
+            query_ep = urllib.parse.quote(titulo_limpio_busqueda)
+            url_final = actual.url_producto or f"https://www.ebookspatagonia.com/catalogo?q={query_ep}"
         else:
             query_ant = urllib.parse.quote(titulo_limpio_busqueda)
             url_final = actual.url_producto or f"https://www.antartica.cl/catalogsearch/result/?q={query_ant}"
@@ -87,18 +112,13 @@ def buscar_libros(
     tienda_norm = quitar_acentos(tienda.strip()).lower() if tienda and tienda.strip() and tienda != "todas" else ""
     formato_norm = quitar_acentos(formato.strip()).lower() if formato and formato.strip() and formato != "todos" else ""
 
+    # Objetivo Específico 4: Ranking inteligente por similitud TF-IDF (scikit-learn)
+    candidatos_ia = rankear_por_similitud_ia(libros, q) if termino_norm else [{"libro": l, "score_ia": 1.0} for l in libros]
+
     resultados = []
-    for libro in libros:
-        # RF-04: Búsqueda por título, autor, editorial o ISBN sin importar tildes
-        if termino_norm:
-            campos = " ".join([
-                libro.titulo or "",
-                libro.autor or "",
-                libro.editorial or "",
-                libro.isbn or "",
-            ])
-            if termino_norm not in quitar_acentos(campos).lower():
-                continue
+    for item_ia in candidatos_ia:
+        libro = item_ia["libro"]
+        score_ia = item_ia["score_ia"]
 
         precios = precios_actuales_por_tienda(db, libro.id)
         if not precios:
@@ -145,6 +165,7 @@ def buscar_libros(
             "isbn": libro.isbn,
             "editorial": libro.editorial,
             "imagen_url": libro.imagen_url,
+            "score_ia": round(score_ia * 100, 1),
             "mejor_precio": mejor_precio,
             "tienda_mejor_precio": tienda_mejor,
             "ahorro_tiendas": ahorro_tiendas,
@@ -182,7 +203,7 @@ def historial_libro(libro_id: int, db: Session = Depends(get_db)):
         .join(Tienda)
         .filter(HistorialPrecio.libro_id == libro_id)
         .order_by(HistorialPrecio.fecha_extraccion.desc(), HistorialPrecio.id.desc())
-        .limit(40)
+        .limit(120)
         .all()
     )
 
@@ -209,6 +230,8 @@ def historial_libro(libro_id: int, db: Session = Depends(get_db)):
 
     precios_vigentes = precios_actuales_por_tienda(db, libro.id)
     todos_los_precios = [r["precio"] for r in registros]
+    todos_libros = db.query(Libro).all()
+    similares_ia = recomendar_libros_similares(todos_libros, libro.id, top_n=3)
 
     resumen = {
         "precio_minimo_historico": min(todos_los_precios) if todos_los_precios else 0,
@@ -224,7 +247,9 @@ def historial_libro(libro_id: int, db: Session = Depends(get_db)):
         "autor": libro.autor,
         "editorial": libro.editorial,
         "isbn": libro.isbn,
+        "imagen_url": libro.imagen_url,
         "resumen": resumen,
         "series_por_tienda": series_por_tienda,
         "registros": registros,
+        "similares_ia": similares_ia,
     }

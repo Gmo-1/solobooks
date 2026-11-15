@@ -221,19 +221,28 @@ def scrape(db: Session) -> int:
 
         try:
             libro = db.query(Libro).filter(Libro.titulo == item["titulo_estandar"]).first()
+            portada_local = f"/covers/{item['isbn']}.jpg"
             if not libro:
                 libro = Libro(
                     titulo=item["titulo_estandar"],
                     autor=ficha["autor"],
                     editorial=ficha["editorial"],
                     isbn=ficha["isbn"],
+                    imagen_url=portada_local,
                 )
                 db.add(libro)
                 db.commit()
                 db.refresh(libro)
-            elif not libro.isbn and ficha["isbn"]:
-                libro.isbn = ficha["isbn"]
-                db.commit()
+            else:
+                modificado = False
+                if not libro.isbn and ficha["isbn"]:
+                    libro.isbn = ficha["isbn"]
+                    modificado = True
+                if not libro.imagen_url:
+                    libro.imagen_url = portada_local
+                    modificado = True
+                if modificado:
+                    db.commit()
 
             historial = HistorialPrecio(
                 libro_id=libro.id,

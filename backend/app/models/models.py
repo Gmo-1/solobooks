@@ -63,3 +63,24 @@ class HistorialPrecio(Base):
 
     def __repr__(self):
         return f"<HistorialPrecio(libro_id={self.libro_id}, tienda='{self.tienda_id}', precio={self.precio})>"
+
+
+class AlertaPrecio(Base):
+    """RF-07 y RF-08: Suscripción de alerta por correo electrónico cuando un libro baja de precio."""
+
+    __tablename__ = "alertas_precio"
+
+    id = Column(Integer, primary_key=True, index=True)
+    libro_id = Column(Integer, ForeignKey("libros.id"), nullable=False)
+    email = Column(String(255), nullable=False, index=True)
+    precio_objetivo = Column(Float, nullable=True)  # Si es None, notifica cualquier baja de precio
+    activa = Column(Boolean, default=True)
+    notificada = Column(Boolean, default=False)
+    ultimo_mensaje = Column(Text, nullable=True)
+    fecha_creacion = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    fecha_notificacion = Column(DateTime, nullable=True)
+
+    libro = relationship("Libro")
+
+    def __repr__(self):
+        return f"<AlertaPrecio(id={self.id}, libro_id={self.libro_id}, email='{self.email}', precio_objetivo={self.precio_objetivo})>"
