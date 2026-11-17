@@ -7,7 +7,8 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.models import Libro, HistorialPrecio, Tienda
 from app.services.normalizador import quitar_acentos
-from app.services.buscador_ia import rankear_por_similitud_ia, recomendar_libros_similares
+from app.services.buscador_ia import ordenar_libros_ia, recomendar_libros_similares
+from app.scrapers.on_demand import mini_scraping_bajo_demanda
 
 router = APIRouter()
 
@@ -100,26 +101,53 @@ def buscar_libros(
     precio_max: Optional[float] = Query(None, description="Precio máximo en CLP"),
     formato: Optional[str] = Query(None, description="Formato: fisico o digital"),
     solo_ofertas: bool = Query(False, description="Solo libros con baja de precio detectada"),
-    ordenar: str = Query("relevancia", description="Criterio de ordenamiento"),
+    ordenar: str = Query("ia", description="Criterio de ordenamiento (ia, mejor_precio, mayor_ahorro, mayor_baja, titulo_asc)"),
+    forzar_scraping: bool = Query(False, description="Forzar mini-scraping en vivo aunque exista en caché"),
     db: Session = Depends(get_db),
 ):
     """
-    RF-04 y RF-05: Busca libros por título, autor, editorial o ISBN (insensible a tildes/mayúsculas)
-    y permite filtrar por tienda, rango de precio, formato, bajas de precio y criterio de ordenamiento.
+    RF-04 y RF-05 (Flujo tipo Real-Debrid + Ordenamiento IA con scikit-learn):
+    1) Busca primero en la base de datos PostgreSQL (caché local).
+    2) Si el libro buscado NO existe en PostgreSQL (o si forzar_scraping=True), ejecuta automáticamente
+       un mini-scraping en vivo en las librerías, guarda el libro en caché y lo retorna.
+    3) Ordena los resultados mediante el modelo multicriterio de IA en scikit-learn (ordenar_libros_ia).
     """
-    libros = db.query(Libro).order_by(Libro.id.desc()).all()
     termino_norm = quitar_acentos(q.strip()).lower() if q and q.strip() else ""
     tienda_norm = quitar_acentos(tienda.strip()).lower() if tienda and tienda.strip() and tienda != "todas" else ""
     formato_norm = quitar_acentos(formato.strip()).lower() if formato and formato.strip() and formato != "todos" else ""
 
-    # Objetivo Específico 4: Ranking inteligente por similitud TF-IDF (scikit-learn)
-    candidatos_ia = rankear_por_similitud_ia(libros, q) if termino_norm else [{"libro": l, "score_ia": 1.0} for l in libros]
+    libros = db.query(Libro).order_by(Libro.id.desc()).all()
+    origen_busqueda = "cache_bd"
+    nuevos_extraidos = 0
+
+    def coincide_en_bd(libro_obj, term):
+        if not term:
+            return True
+        campos = " ".join([
+            libro_obj.titulo or "",
+            libro_obj.autor or "",
+            libro_obj.editorial or "",
+            libro_obj.isbn or "",
+        ])
+        texto_campos = quitar_acentos(campos).lower()
+        palabras = [p for p in term.split() if len(p) >= 2]
+        return term in texto_campos or (palabras and all(p in texto_campos for p in palabras))
+
+    coincidencias_bd = [l for l in libros if coincide_en_bd(l, termino_norm)]
+
+    # Si no está en caché PostgreSQL (o el usuario pide forzar mini-scraping), lanzar mini-scraping en vivo
+    if termino_norm and (len(coincidencias_bd) == 0 or forzar_scraping):
+        nuevos = mini_scraping_bajo_demanda(db, q.strip(), max_nuevos=3)
+        if nuevos:
+            origen_busqueda = "mini_scraping_vivo"
+            nuevos_extraidos = len(nuevos)
+            libros = db.query(Libro).order_by(Libro.id.desc()).all()
+            coincidencias_bd = [l for l in libros if coincide_en_bd(l, termino_norm)]
+            if not coincidencias_bd:
+                coincidencias_bd = nuevos
 
     resultados = []
-    for item_ia in candidatos_ia:
-        libro = item_ia["libro"]
-        score_ia = item_ia["score_ia"]
-
+    for libro in coincidencias_bd:
         precios = precios_actuales_por_tienda(db, libro.id)
         if not precios:
             continue
@@ -136,7 +164,6 @@ def buscar_libros(
             if not tiene_tienda:
                 continue
 
-        # Calcular métricas comparativas multi-tienda (Sprint 2)
         valores = [p["precio"] for p in precios]
         mejor_precio = min(valores)
         peor_precio = max(valores)
@@ -145,7 +172,6 @@ def buscar_libros(
         porcentaje_ahorro = round((ahorro_tiendas / peor_precio) * 100) if peor_precio > 0 and ahorro_tiendas > 0 else 0
         mayor_baja = min((p.get("variacion") or 0.0 for p in precios), default=0.0)
 
-        # RF-05: Filtrar por rango de precio (sobre el mejor precio vigente o el de la tienda seleccionada)
         precio_referencia = mejor_precio
         if tienda_norm:
             p_tienda = next((p["precio"] for p in precios if quitar_acentos(p["tienda"]).lower() == tienda_norm), mejor_precio)
@@ -165,7 +191,7 @@ def buscar_libros(
             "isbn": libro.isbn,
             "editorial": libro.editorial,
             "imagen_url": libro.imagen_url,
-            "score_ia": round(score_ia * 100, 1),
+            "score_ia": 0.0,
             "mejor_precio": mejor_precio,
             "tienda_mejor_precio": tienda_mejor,
             "ahorro_tiendas": ahorro_tiendas,
@@ -174,7 +200,9 @@ def buscar_libros(
             "precios": precios,
         })
 
-    # RF-05: Ordenamiento de resultados
+    # Calcular score_ia y ordenar por defecto con el motor IA scikit-learn (Objetivo Específico 4)
+    resultados = ordenar_libros_ia(resultados, q)
+
     if ordenar == "mejor_precio":
         resultados.sort(key=lambda x: x["mejor_precio"])
     elif ordenar == "mayor_ahorro":
@@ -184,7 +212,12 @@ def buscar_libros(
     elif ordenar == "titulo_asc":
         resultados.sort(key=lambda x: quitar_acentos(x["titulo"]).lower())
 
-    return {"total": len(resultados), "resultados": resultados}
+    return {
+        "total": len(resultados),
+        "origen_busqueda": origen_busqueda,
+        "nuevos_extraidos": nuevos_extraidos,
+        "resultados": resultados,
+    }
 
 
 @router.get("/{libro_id}/historial")

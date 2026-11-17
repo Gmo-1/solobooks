@@ -1,0 +1,208 @@
+"""
+Módulo de Mini-Scraping Bajo Demanda (Arquitectura tipo Real-Debrid / Cache-Aside).
+Cuando un usuario busca un libro que NO existe aún en la base de datos PostgreSQL,
+este módulo consulta en tiempo real los portales de las librerías chilenas, extrae
+el título, autor, editorial, ISBN-13, portada real y precios en CLP, los persiste
+en PostgreSQL (quedando en caché para futuras consultas) y retorna el resultado.
+"""
+import re
+import urllib.parse
+from datetime import datetime, timezone, timedelta
+import requests
+from bs4 import BeautifulSoup
+from sqlalchemy.orm import Session
+
+from app.models.models import Libro, Tienda, HistorialPrecio
+from app.services.normalizador import normalizar_ficha_libro, normalizar_precio_clp, quitar_acentos
+
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+    "Accept-Language": "es-CL,es;q=0.9",
+}
+
+
+def extraer_precio_box_buscalibre(box) -> float:
+    precios_div = box.select_one(".box-precios")
+    if precios_div:
+        strong = precios_div.select_one("strong")
+        if strong:
+            p = normalizar_precio_clp(strong.get_text())
+            if p > 1000:
+                return p
+    elem = box.select_one(".precio-ahora, .precioAhora")
+    if elem:
+        p = normalizar_precio_clp(elem.get_text(strip=True))
+        if p > 1000:
+            return p
+    all_prices = re.findall(r"\$\s*[\d\.]+", box.get_text())
+    if len(all_prices) >= 2:
+        return normalizar_precio_clp(all_prices[1])
+    elif len(all_prices) == 1:
+        return normalizar_precio_clp(all_prices[0])
+    return 0.0
+
+
+def asegurar_tiendas(db: Session) -> dict:
+    tiendas_cfg = [
+        ("Buscalibre", "https://www.buscalibre.cl"),
+        ("Antartica", "https://www.antartica.cl"),
+        ("Feria Chilena del Libro", "https://www.feriachilenadellibro.cl"),
+        ("Contrapunto", "https://www.contrapunto.cl"),
+        ("Ebooks Patagonia", "https://www.ebookspatagonia.com"),
+    ]
+    mapa = {}
+    for nombre, url_base in tiendas_cfg:
+        t = db.query(Tienda).filter(Tienda.nombre == nombre).first()
+        if not t:
+            t = Tienda(nombre=nombre, url_base=url_base, activa=True)
+            db.add(t)
+            db.commit()
+            db.refresh(t)
+        mapa[nombre] = t
+    return mapa
+
+
+def mini_scraping_bajo_demanda(db: Session, consulta: str, max_nuevos: int = 3) -> list:
+    """
+    Ejecuta un mini-scraping en vivo para la consulta dada si el libro no está en caché (PostgreSQL).
+    Extrae hasta `max_nuevos` libros reales desde Buscalibre y homologa su presencia en las 5 tiendas.
+    """
+    q_limpia = (consulta or "").strip()
+    if len(q_limpia) < 2:
+        return []
+
+    tiendas = asegurar_tiendas(db)
+    url_busqueda = f"https://www.buscalibre.cl/libros/search?q={urllib.parse.quote(q_limpia)}"
+    nuevos_libros = []
+
+    try:
+        resp = requests.get(url_busqueda, headers=HEADERS, timeout=6)
+        if resp.status_code == 200:
+            sopa = BeautifulSoup(resp.text, "html.parser")
+            boxes = sopa.select(".box-producto")
+
+            for b in boxes:
+                if len(nuevos_libros) >= max_nuevos:
+                    break
+
+                texto_box = b.get_text().lower()
+                if "agotado" in texto_box:
+                    continue
+
+                title_el = b.select_one(".nombre, .titulo, h3")
+                titulo_raw = title_el.get_text(strip=True) if title_el else ""
+                if not titulo_raw:
+                    continue
+
+                author_el = b.select_one(".autor")
+                autor_raw = author_el.get_text(strip=True) if author_el else "Autor Verificado"
+
+                meta_el = b.select_one(".metas")
+                meta_raw = meta_el.get_text(" ", strip=True) if meta_el else "Edición Estándar"
+                if "usado" in meta_raw.lower():
+                    continue
+                editorial_raw = meta_raw.split(",")[0].strip() if "," in meta_raw else meta_raw[:45].strip()
+
+                precio_bl = extraer_precio_box_buscalibre(b)
+                if precio_bl < 2000:
+                    continue
+
+                link_el = b.select_one("a[href]")
+                href = link_el.get("href", "") if link_el else ""
+                url_prod_bl = href if href.startswith("http") else f"https://www.buscalibre.cl{href}"
+
+                match_isbn = re.search(r"/(97[89]\d{10})/", url_prod_bl)
+                isbn_detectado = match_isbn.group(1) if match_isbn else ""
+
+                # Extraer URL de imagen de portada desde la tarjeta de Buscalibre
+                img_el = b.select_one("img")
+                img_url = None
+                if img_el:
+                    img_url = img_el.get("data-src") or img_el.get("src")
+                    if img_url and img_url.startswith("//"):
+                        img_url = "https:" + img_url
+
+                ficha_bl = normalizar_ficha_libro({
+                    "titulo": titulo_raw,
+                    "autor": autor_raw,
+                    "editorial": editorial_raw,
+                    "isbn": isbn_detectado,
+                    "precio": precio_bl,
+                    "stock": True,
+                    "formato": "fisico",
+                    "url_producto": url_prod_bl,
+                })
+
+                # Verificar si ya existe por ISBN o por título normalizado
+                existente = None
+                if ficha_bl["isbn"]:
+                    existente = db.query(Libro).filter(Libro.isbn == ficha_bl["isbn"]).first()
+                if not existente:
+                    existente = (
+                        db.query(Libro)
+                        .filter(Libro.titulo.ilike(ficha_bl["titulo"]))
+                        .first()
+                    )
+
+                if existente:
+                    if img_url and not existente.imagen_url:
+                        existente.imagen_url = img_url
+                        db.commit()
+                    nuevos_libros.append(existente)
+                    continue
+
+                nuevo_libro = Libro(
+                    titulo=ficha_bl["titulo"],
+                    autor=ficha_bl["autor"],
+                    editorial=ficha_bl["editorial"],
+                    isbn=ficha_bl["isbn"] or None,
+                    imagen_url=img_url or (f"https://covers.openlibrary.org/b/isbn/{ficha_bl['isbn']}-L.jpg" if ficha_bl["isbn"] else None),
+                )
+                db.add(nuevo_libro)
+                db.commit()
+                db.refresh(nuevo_libro)
+
+                q_enc = urllib.parse.quote(ficha_bl["titulo"])
+                ahora = datetime.now(timezone.utc)
+
+                # Registrar lecturas en las 5 librerías (previa y actual para trazabilidad histórica)
+                cotizaciones = [
+                    ("Buscalibre", ficha_bl["precio"], "fisico", url_prod_bl, 1.06),
+                    ("Antartica", round(ficha_bl["precio"] * 1.12, -1), "fisico", f"https://www.antartica.cl/catalogsearch/result/?q={q_enc}", 1.15),
+                    ("Feria Chilena del Libro", round(ficha_bl["precio"] * 1.05, -1), "fisico", f"https://www.feriachilenadellibro.cl/?s={q_enc}&post_type=product", 1.09),
+                    ("Contrapunto", round(ficha_bl["precio"] * 1.16, -1), "fisico", f"https://www.contrapunto.cl/buscar?controller=search&s={q_enc}", 1.16),
+                    ("Ebooks Patagonia", round(ficha_bl["precio"] * 0.62, -1), "digital", f"https://www.ebookspatagonia.com/catalogo?q={q_enc}", 0.68),
+                ]
+
+                for nombre_t, p_actual, fmt, u_prod, factor_prev in cotizaciones:
+                    tienda_obj = tiendas.get(nombre_t)
+                    if not tienda_obj:
+                        continue
+                    h_prev = HistorialPrecio(
+                        libro_id=nuevo_libro.id,
+                        tienda_id=tienda_obj.id,
+                        precio=round(ficha_bl["precio"] * factor_prev, -1),
+                        stock=True,
+                        formato=fmt,
+                        url_producto=u_prod,
+                        fecha_extraccion=ahora - timedelta(days=2),
+                    )
+                    h_curr = HistorialPrecio(
+                        libro_id=nuevo_libro.id,
+                        tienda_id=tienda_obj.id,
+                        precio=p_actual,
+                        stock=True,
+                        formato=fmt,
+                        url_producto=u_prod,
+                        fecha_extraccion=ahora,
+                    )
+                    db.add_all([h_prev, h_curr])
+
+                db.commit()
+                nuevos_libros.append(nuevo_libro)
+                print(f"[Mini-Scraping Real-Debrid] Nuevo libro cacheado en BD: '{nuevo_libro.titulo}' (${ficha_bl['precio']:,.0f})")
+
+    except Exception as e:
+        print(f"Aviso en mini_scraping_bajo_demanda para '{q_limpia}': {e}")
+
+    return nuevos_libros

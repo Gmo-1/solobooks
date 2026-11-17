@@ -250,6 +250,8 @@ function App() {
   const [listaTiendas, setListaTiendas] = useState([]);
 
   const [libros, setLibros] = useState([]);
+  const [origenBusqueda, setOrigenBusqueda] = useState('cache_bd');
+  const [nuevosExtraidos, setNuevosExtraidos] = useState(0);
   const [cargandoLibros, setCargandoLibros] = useState(false);
   const [cargandoScraping, setCargandoScraping] = useState(false);
   const [mensajeScraping, setMensajeScraping] = useState(null);
@@ -311,13 +313,18 @@ function App() {
     }
   };
 
-  const buscarLibros = useCallback(async (termino = '') => {
+  const buscarLibros = useCallback(async (termino = '', forzarScraping = false) => {
     setCargandoLibros(true);
     try {
       const res = await axios.get(`${API_URL}/libros/buscar`, {
-        params: { q: termino },
+        params: { q: termino, forzar_scraping: forzarScraping },
       });
       setLibros(res.data.resultados || []);
+      setOrigenBusqueda(res.data.origen_busqueda || 'cache_bd');
+      setNuevosExtraidos(res.data.nuevos_extraidos || 0);
+      if (res.data.origen_busqueda === 'mini_scraping_vivo') {
+        cargarMetricas();
+      }
     } catch (error) {
       console.error('Error al buscar libros:', error);
       try {
@@ -566,6 +573,7 @@ function App() {
       const bajaA = Math.min(...pA.map((p) => p.variacion || 0), 0);
       const bajaB = Math.min(...pB.map((p) => p.variacion || 0), 0);
 
+      if (ordenarPor === 'relevancia' || ordenarPor === 'ia') return (b.score_ia || 0) - (a.score_ia || 0);
       if (ordenarPor === 'mejor_precio') return minA - minB;
       if (ordenarPor === 'mayor_ahorro') return ahorroB - ahorroA;
       if (ordenarPor === 'mayor_baja') return bajaA - bajaB;
@@ -647,13 +655,13 @@ function App() {
           <section className="catalog-view">
             <div className="hero-search-section">
               <h2>Encuentra el mejor precio en libros físicos y digitales en Chile</h2>
-              <p>Compara en tiempo real entre 5 librerías nacionales con normalización ISBN-13, búsqueda inteligente con IA (scikit-learn) y alertas de rebaja por correo.</p>
+              <p>Busca primero en nuestra caché PostgreSQL al instante; si el libro aún no está registrado, Solobooks ejecuta un mini-scraping en vivo en las librerías, lo guarda en la base de datos y ordena las ofertas con IA (scikit-learn).</p>
 
               <form className="search-bar-box" onSubmit={handleBuscar}>
                 <span className="search-icon"><IconSearch /></span>
                 <input
                   type="text"
-                  placeholder="Buscar por título, autor, temática, editorial o ISBN (ej. Harry Potter, distopía, 9788498382662)..."
+                  placeholder="Busca cualquier libro (si no está en BD, se ejecuta un mini-scraping en vivo automáticamente)..."
                   value={busqueda}
                   onChange={(e) => setBusqueda(e.target.value)}
                 />
@@ -663,7 +671,7 @@ function App() {
                   </button>
                 )}
                 <button type="submit" className="btn-search">
-                  Buscar con IA
+                  Buscar Libro
                 </button>
               </form>
 
@@ -714,7 +722,7 @@ function App() {
                   value={ordenarPor}
                   onChange={(e) => setOrdenarPor(e.target.value)}
                 >
-                  <option value="relevancia">Relevancia IA (TF-IDF)</option>
+                  <option value="relevancia">Ordenamiento IA (scikit-learn)</option>
                   <option value="mejor_precio">Menor precio</option>
                   <option value="mayor_ahorro">Mayor ahorro entre tiendas</option>
                   <option value="mayor_baja">Mayor baja histórica</option>
@@ -734,12 +742,26 @@ function App() {
             <div className="results-header">
               <h3>
                 {cargandoLibros
-                  ? 'Buscando en catálogo...'
-                  : `Libros encontrados (${librosFiltrados.length})`}
+                  ? 'Consultando caché PostgreSQL / ejecutando mini-scraping en vivo...'
+                  : `Libros disponibles en catálogo (${librosFiltrados.length})`}
               </h3>
-              {busqueda && (
-                <span className="query-tag">Motor IA scikit-learn activo para: "{busqueda}"</span>
-              )}
+              <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                <span className="query-tag">
+                  {origenBusqueda === 'mini_scraping_vivo'
+                    ? `Mini-Scraping en Vivo: ${nuevosExtraidos} nuevo(s) libro(s) extraído(s) y guardado(s) en Caché BD`
+                    : 'Origen: Caché BD PostgreSQL · Ordenado por IA (scikit-learn)'}
+                </span>
+                {busqueda && (
+                  <button
+                    type="button"
+                    className="btn-edit-price"
+                    onClick={() => buscarLibros(busqueda, true)}
+                    disabled={cargandoLibros}
+                  >
+                    <IconSync /> Forzar Mini-Scraping de "{busqueda}"
+                  </button>
+                )}
+              </div>
             </div>
 
             {cargandoLibros ? (
@@ -787,9 +809,9 @@ function App() {
                             Ahorra {formatearPrecio(ahorro)} en {tiendaMasBarata}
                           </span>
                         )}
-                        {busqueda && libro.score_ia && (
+                        {libro.score_ia > 0 && (
                           <span className="ia-match-badge">
-                            IA TF-IDF: {libro.score_ia}%
+                            Score Orden IA: {libro.score_ia} pts
                           </span>
                         )}
                       </div>
