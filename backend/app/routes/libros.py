@@ -133,11 +133,16 @@ def buscar_libros(
     def coincide_en_bd(libro_obj, term):
         if not term:
             return True
+        isbn_limpio_libro = re.sub(r"[^0-9xX]", "", libro_obj.isbn or "").lower()
+        term_solo_isbn = re.sub(r"[\s\-]", "", term).lower()
+        if isbn_limpio_libro and len(term_solo_isbn) in (10, 13) and term_solo_isbn in isbn_limpio_libro:
+            return True
         campos = " ".join([
             libro_obj.titulo or "",
             libro_obj.autor or "",
             libro_obj.editorial or "",
             libro_obj.isbn or "",
+            isbn_limpio_libro,
         ])
         texto_campos = quitar_acentos(campos).lower()
         palabras = [p for p in term.split() if len(p) >= 2]

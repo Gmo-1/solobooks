@@ -62,14 +62,51 @@ def asegurar_tiendas(db: Session) -> dict:
     return mapa
 
 
+def resolver_titulo_por_isbn_externo(isbn_limpio: str) -> str:
+    """
+    Si el usuario busca un ISBN mundial de una edición específica que no redirige directo en Buscalibre,
+    consulta Google Books / OpenLibrary para obtener el título oficial del libro y buscarlo en Chile.
+    """
+    try:
+        r_gb = requests.get(
+            f"https://www.googleapis.com/books/v1/volumes?q=isbn:{isbn_limpio}",
+            timeout=4,
+        ).json()
+        items = r_gb.get("items", [])
+        if items:
+            t = items[0].get("volumeInfo", {}).get("title", "")
+            if t:
+                return t.strip()
+    except Exception:
+        pass
+    try:
+        r_ol = requests.get(
+            f"https://openlibrary.org/isbn/{isbn_limpio}.json",
+            timeout=4,
+        )
+        if r_ol.status_code == 200:
+            t = r_ol.json().get("title", "")
+            if t:
+                return t.strip()
+    except Exception:
+        pass
+    return ""
+
+
 def mini_scraping_bajo_demanda(db: Session, consulta: str, max_nuevos: int = 3) -> list:
     """
     Ejecuta un mini-scraping en vivo para la consulta dada si el libro no está en caché (PostgreSQL).
-    Extrae hasta `max_nuevos` libros reales desde Buscalibre y homologa su presencia en las 5 tiendas.
+    Soporta búsquedas por título, autor, editorial o cualquier ISBN-10 / ISBN-13 mundial (con o sin guiones).
     """
     q_limpia = (consulta or "").strip()
     if len(q_limpia) < 2:
         return []
+
+    # Detectar si la consulta es un ISBN (10 o 13 dígitos, con o sin guiones/espacios)
+    posible_isbn = re.sub(r"[\s\-]", "", q_limpia)
+    es_busqueda_isbn = bool(re.match(r"^(97[89]\d{10}|\d{9}[\dXx])$", posible_isbn))
+    if es_busqueda_isbn:
+        q_limpia = posible_isbn
 
     tiendas = asegurar_tiendas(db)
     url_busqueda = f"https://www.buscalibre.cl/libros/search?q={urllib.parse.quote(q_limpia)}"
@@ -80,6 +117,40 @@ def mini_scraping_bajo_demanda(db: Session, consulta: str, max_nuevos: int = 3) 
         if resp.status_code == 200:
             sopa = BeautifulSoup(resp.text, "html.parser")
             boxes = sopa.select(".box-producto")
+
+            # Caso 1: Buscalibre redirigió directamente a la ficha individual del libro (ocurre al buscar un ISBN exacto)
+            if not boxes and "/libro-" in resp.url:
+                titulo_ficha_el = sopa.select_one("p.tituloProducto, h1.tituloProducto, h1")
+                titulo_ficha = titulo_ficha_el.get_text(strip=True) if titulo_ficha_el else ""
+                if titulo_ficha:
+                    # Buscar por el título detectado para obtener la grilla .box-producto con precios limpios
+                    resp2 = requests.get(
+                        f"https://www.buscalibre.cl/libros/search?q={urllib.parse.quote(titulo_ficha)}",
+                        headers=HEADERS,
+                        timeout=6,
+                    )
+                    if resp2.status_code == 200:
+                        sopa2 = BeautifulSoup(resp2.text, "html.parser")
+                        boxes = sopa2.select(".box-producto")
+
+            # Caso 2: El usuario buscó un ISBN mundial de otra edición que no está indexada con ese número en Buscalibre
+            if not boxes and es_busqueda_isbn:
+                titulo_isbn = resolver_titulo_por_isbn_externo(posible_isbn)
+                if titulo_isbn:
+                    resp3 = requests.get(
+                        f"https://www.buscalibre.cl/libros/search?q={urllib.parse.quote(titulo_isbn)}",
+                        headers=HEADERS,
+                        timeout=6,
+                    )
+                    if resp3.status_code == 200:
+                        sopa3 = BeautifulSoup(resp3.text, "html.parser")
+                        boxes = sopa3.select(".box-producto")
+                        if not boxes and "/libro-" in resp3.url:
+                            sopa = sopa3
+                            resp = resp3
+
+            if es_busqueda_isbn and boxes:
+                boxes.sort(key=lambda bx: 0 if posible_isbn in str(bx) else 1)
 
             for b in boxes:
                 if len(nuevos_libros) >= max_nuevos:
