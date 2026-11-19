@@ -261,7 +261,7 @@ function App() {
   const [editando, setEditando] = useState(null);
   const [guardandoPrecio, setGuardandoPrecio] = useState(false);
 
-  // Estado para consultar evolución e historial de precios de un libro (RF-06) + Filtros y Paginación
+  // Estado para consultar evolución e historial de precios de un libro + Filtros y Paginación
   const [historialActivo, setHistorialActivo] = useState(null);
   const [histTiendaFiltro, setHistTiendaFiltro] = useState('todas');
   const [histFormatoFiltro, setHistFormatoFiltro] = useState('todos');
@@ -269,6 +269,11 @@ function App() {
   const [histPrecioMax, setHistPrecioMax] = useState('');
   const [histPagina, setHistPagina] = useState(1);
   const FILAS_POR_PAGINA = 6;
+
+  // Paginación del catálogo principal y de la tabla del panel de control
+  const [paginaCatalogo, setPaginaCatalogo] = useState(1);
+  const [paginaAdmin, setPaginaAdmin] = useState(1);
+  const LIBROS_POR_PAGINA = 6;
 
   // Estado para sistema de alertas de precios por correo (RF-07 y RF-08 - Sprint 3)
   const [modalAlertaLibro, setModalAlertaLibro] = useState(null);
@@ -356,6 +361,7 @@ function App() {
 
   const handleBuscar = (e) => {
     e.preventDefault();
+    setPaginaCatalogo(1);
     buscarLibros(busqueda);
   };
 
@@ -366,6 +372,7 @@ function App() {
     setPrecioMaxFiltro('todos');
     setSoloOfertasFiltro(false);
     setOrdenarPor('relevancia');
+    setPaginaCatalogo(1);
     buscarLibros('');
   };
 
@@ -581,6 +588,22 @@ function App() {
       return 0;
     });
 
+  // Paginación del Catálogo Principal (6 libros por página)
+  const totalPaginasCatalogo = Math.max(1, Math.ceil(librosFiltrados.length / LIBROS_POR_PAGINA));
+  const paginaCatalogoSegura = Math.min(paginaCatalogo, totalPaginasCatalogo);
+  const librosCatalogoPaginados = librosFiltrados.slice(
+    (paginaCatalogoSegura - 1) * LIBROS_POR_PAGINA,
+    paginaCatalogoSegura * LIBROS_POR_PAGINA
+  );
+
+  // Paginación de la tabla de administración (6 libros por página)
+  const totalPaginasAdmin = Math.max(1, Math.ceil(libros.length / LIBROS_POR_PAGINA));
+  const paginaAdminSegura = Math.min(paginaAdmin, totalPaginasAdmin);
+  const librosAdminPaginados = libros.slice(
+    (paginaAdminSegura - 1) * LIBROS_POR_PAGINA,
+    paginaAdminSegura * LIBROS_POR_PAGINA
+  );
+
   // Filtrado y paginación del registro cronológico de extracciones (Refinamiento #3 del Profesor)
   const registrosHistorialFiltrados = (historialActivo?.registros || []).filter((reg) => {
     if (histTiendaFiltro !== 'todas' && reg.tienda.toLowerCase() !== histTiendaFiltro.toLowerCase()) {
@@ -645,7 +668,7 @@ function App() {
           </nav>
 
           <div className="header-status">
-            <span className="status-indicator"></span> IA TF-IDF + 5 Tiendas Activas
+            <span className="status-indicator"></span> 5 Librerías en Línea
           </div>
         </div>
       </header>
@@ -655,13 +678,13 @@ function App() {
           <section className="catalog-view">
             <div className="hero-search-section">
               <h2>Encuentra el mejor precio en libros físicos y digitales en Chile</h2>
-              <p>Busca primero en nuestra caché PostgreSQL al instante; si el libro aún no está registrado, Solobooks ejecuta un mini-scraping en vivo en las librerías, lo guarda en la base de datos y ordena las ofertas con IA (scikit-learn).</p>
+              <p>Compara ofertas en tiempo real entre librerías nacionales. Si buscas un título que aún no está en el catálogo, Solobooks lo extrae en vivo desde las tiendas y lo guarda automáticamente.</p>
 
               <form className="search-bar-box" onSubmit={handleBuscar}>
                 <span className="search-icon"><IconSearch /></span>
                 <input
                   type="text"
-                  placeholder="Busca cualquier libro (si no está en BD, se ejecuta un mini-scraping en vivo automáticamente)..."
+                  placeholder="Buscar por título, autor, editorial o ISBN (ej. Harry Potter, Dune, Sapiens, 1984)..."
                   value={busqueda}
                   onChange={(e) => setBusqueda(e.target.value)}
                 />
@@ -675,13 +698,15 @@ function App() {
                 </button>
               </form>
 
-              {/* Barra de Filtros RF-05 con ComboBox de Tienda y Selector de Formato */}
               <div className="filter-chips">
-                <span className="filter-label">Librería (ComboBox):</span>
+                <span className="filter-label">Librería:</span>
                 <select
                   className="filter-select"
                   value={tiendaFiltro}
-                  onChange={(e) => setTiendaFiltro(e.target.value)}
+                  onChange={(e) => {
+                    setTiendaFiltro(e.target.value);
+                    setPaginaCatalogo(1);
+                  }}
                   aria-label="Seleccionar librería"
                 >
                   <option value="todas">Todas las librerías ({opcionesTiendas.length})</option>
@@ -696,7 +721,10 @@ function App() {
                 <select
                   className="filter-select"
                   value={formatoFiltro}
-                  onChange={(e) => setFormatoFiltro(e.target.value)}
+                  onChange={(e) => {
+                    setFormatoFiltro(e.target.value);
+                    setPaginaCatalogo(1);
+                  }}
                   aria-label="Seleccionar formato"
                 >
                   <option value="todos">Todos (Físico y Digital)</option>
@@ -708,7 +736,10 @@ function App() {
                 <select
                   className="filter-select"
                   value={precioMaxFiltro}
-                  onChange={(e) => setPrecioMaxFiltro(e.target.value)}
+                  onChange={(e) => {
+                    setPrecioMaxFiltro(e.target.value);
+                    setPaginaCatalogo(1);
+                  }}
                 >
                   <option value="todos">Sin límite</option>
                   <option value="10000">Hasta $10.000</option>
@@ -720,9 +751,12 @@ function App() {
                 <select
                   className="filter-select"
                   value={ordenarPor}
-                  onChange={(e) => setOrdenarPor(e.target.value)}
+                  onChange={(e) => {
+                    setOrdenarPor(e.target.value);
+                    setPaginaCatalogo(1);
+                  }}
                 >
-                  <option value="relevancia">Ordenamiento IA (scikit-learn)</option>
+                  <option value="relevancia">Recomendados IA</option>
                   <option value="mejor_precio">Menor precio</option>
                   <option value="mayor_ahorro">Mayor ahorro entre tiendas</option>
                   <option value="mayor_baja">Mayor baja histórica</option>
@@ -732,7 +766,10 @@ function App() {
                 <button
                   type="button"
                   className={`chip ${soloOfertasFiltro ? 'active' : ''}`}
-                  onClick={() => setSoloOfertasFiltro(!soloOfertasFiltro)}
+                  onClick={() => {
+                    setSoloOfertasFiltro(!soloOfertasFiltro);
+                    setPaginaCatalogo(1);
+                  }}
                 >
                   Solo con baja de precio
                 </button>
@@ -742,14 +779,14 @@ function App() {
             <div className="results-header">
               <h3>
                 {cargandoLibros
-                  ? 'Consultando caché PostgreSQL / ejecutando mini-scraping en vivo...'
-                  : `Libros disponibles en catálogo (${librosFiltrados.length})`}
+                  ? 'Buscando en catálogo y librerías...'
+                  : `Libros disponibles (${librosFiltrados.length}) · Página ${paginaCatalogoSegura} de ${totalPaginasCatalogo}`}
               </h3>
               <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
                 <span className="query-tag">
                   {origenBusqueda === 'mini_scraping_vivo'
-                    ? `Mini-Scraping en Vivo: ${nuevosExtraidos} nuevo(s) libro(s) extraído(s) y guardado(s) en Caché BD`
-                    : 'Origen: Caché BD PostgreSQL · Ordenado por IA (scikit-learn)'}
+                    ? `Extracción en vivo: ${nuevosExtraidos} nuevo(s) libro(s) incorporado(s) al catálogo`
+                    : 'Catálogo sincronizado · Ordenado por conveniencia IA'}
                 </span>
                 {busqueda && (
                   <button
@@ -758,7 +795,7 @@ function App() {
                     onClick={() => buscarLibros(busqueda, true)}
                     disabled={cargandoLibros}
                   >
-                    <IconSync /> Forzar Mini-Scraping de "{busqueda}"
+                    <IconSync /> Buscar más ediciones en vivo
                   </button>
                 )}
               </div>
@@ -777,8 +814,9 @@ function App() {
                 </button>
               </div>
             ) : (
-              <div className="books-grid">
-                {librosFiltrados.map((libro) => {
+              <>
+                <div className="books-grid">
+                  {librosCatalogoPaginados.map((libro) => {
                   const listaPrecios = libro.preciosFiltrados || libro.precios || [];
                   const preciosValidos = listaPrecios
                     .filter((p) => p.precio && p.precio > 0 && p.stock !== false)
@@ -811,7 +849,7 @@ function App() {
                         )}
                         {libro.score_ia > 0 && (
                           <span className="ia-match-badge">
-                            Score Orden IA: {libro.score_ia} pts
+                            Índice IA: {libro.score_ia} pts
                           </span>
                         )}
                       </div>
@@ -903,7 +941,53 @@ function App() {
                     </article>
                   );
                 })}
-              </div>
+                </div>
+
+                {/* Barra de Paginación del Catálogo Principal */}
+                <div className="pagination-bar" style={{ marginTop: '1.75rem' }}>
+                  <span className="pagination-info">
+                    Mostrando libros <strong>{(paginaCatalogoSegura - 1) * LIBROS_POR_PAGINA + 1}</strong> a{' '}
+                    <strong>{Math.min(paginaCatalogoSegura * LIBROS_POR_PAGINA, librosFiltrados.length)}</strong> de{' '}
+                    <strong>{librosFiltrados.length}</strong> (Página <strong>{paginaCatalogoSegura}</strong> de <strong>{totalPaginasCatalogo}</strong>)
+                  </span>
+                  <div className="pagination-buttons">
+                    <button
+                      type="button"
+                      className="btn-page"
+                      disabled={paginaCatalogoSegura <= 1}
+                      onClick={() => setPaginaCatalogo((p) => Math.max(1, p - 1))}
+                    >
+                      ← Anterior
+                    </button>
+                    {Array.from({ length: totalPaginasCatalogo }).map((_, idx) => {
+                      const numPag = idx + 1;
+                      return (
+                        <button
+                          key={numPag}
+                          type="button"
+                          className={`btn-page ${paginaCatalogoSegura === numPag ? 'active-page' : ''}`}
+                          style={
+                            paginaCatalogoSegura === numPag
+                              ? { background: '#2563eb', color: '#ffffff', borderColor: '#2563eb' }
+                              : undefined
+                          }
+                          onClick={() => setPaginaCatalogo(numPag)}
+                        >
+                          {numPag}
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      className="btn-page"
+                      disabled={paginaCatalogoSegura >= totalPaginasCatalogo}
+                      onClick={() => setPaginaCatalogo((p) => Math.min(totalPaginasCatalogo, p + 1))}
+                    >
+                      Siguiente →
+                    </button>
+                  </div>
+                </div>
+              </>
             )}
           </section>
         ) : (
@@ -1005,11 +1089,11 @@ function App() {
               </div>
             )}
 
-            {/* Tabla de Alertas de Precio por Correo Electrónico (RF-07 y RF-08) */}
+            {/* Tabla de Alertas de Precio por Correo Electrónico */}
             <div className="db-table-card" style={{ marginBottom: '1.5rem' }}>
               <div className="db-table-header">
                 <div>
-                  <h3>Suscripciones de Alertas de Baja de Precio por Correo (RF-07 / RF-08)</h3>
+                  <h3>Suscripciones de Alertas de Baja de Precio por Correo</h3>
                   <p className="db-table-hint">
                     Alertas configuradas por los lectores. Cuando el precio de un libro disminuye o alcanza la meta en CLP, el sistema envía y registra la notificación automáticamente.
                   </p>
@@ -1088,9 +1172,9 @@ function App() {
                     </tr>
                   </thead>
                   <tbody>
-                    {libros.map((libro, index) => (
+                    {librosAdminPaginados.map((libro, index) => (
                       <tr key={libro.id}>
-                        <td><span className="row-number">{index + 1}</span></td>
+                        <td><span className="row-number">{(paginaAdminSegura - 1) * LIBROS_POR_PAGINA + index + 1}</span></td>
                         <td>
                           <strong>{libro.titulo}</strong>
                           <span className="subtext">{libro.autor || 'Autor no especificado'}</span>
@@ -1176,6 +1260,49 @@ function App() {
                   </tbody>
                 </table>
               </div>
+
+              {/* Paginación de la Tabla del Panel de Control */}
+              <div className="pagination-bar">
+                <span className="pagination-info">
+                  Mostrando página <strong>{paginaAdminSegura}</strong> de <strong>{totalPaginasAdmin}</strong> ({libros.length} libros en catálogo)
+                </span>
+                <div className="pagination-buttons">
+                  <button
+                    type="button"
+                    className="btn-page"
+                    disabled={paginaAdminSegura <= 1}
+                    onClick={() => setPaginaAdmin((p) => Math.max(1, p - 1))}
+                  >
+                    ← Anterior
+                  </button>
+                  {Array.from({ length: totalPaginasAdmin }).map((_, idx) => {
+                    const numPag = idx + 1;
+                    return (
+                      <button
+                        key={numPag}
+                        type="button"
+                        className="btn-page"
+                        style={
+                          paginaAdminSegura === numPag
+                            ? { background: '#2563eb', color: '#ffffff', borderColor: '#2563eb' }
+                            : undefined
+                        }
+                        onClick={() => setPaginaAdmin(numPag)}
+                      >
+                        {numPag}
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    className="btn-page"
+                    disabled={paginaAdminSegura >= totalPaginasAdmin}
+                    onClick={() => setPaginaAdmin((p) => Math.min(totalPaginasAdmin, p + 1))}
+                  >
+                    Siguiente →
+                  </button>
+                </div>
+              </div>
             </div>
           </section>
         )}
@@ -1186,7 +1313,7 @@ function App() {
             <div className="modal-history-card" onClick={(e) => e.stopPropagation()}>
               <div className="modal-history-header">
                 <div>
-                  <span className="modal-tag">RF-06 · Evolución Histórica y Recomendaciones IA</span>
+                  <span className="modal-tag">Evolución Histórica de Precios</span>
                   <h3>{historialActivo.titulo}</h3>
                   <p className="modal-sub">
                     Autor: {historialActivo.autor} · Editorial: {historialActivo.editorial}
@@ -1234,11 +1361,10 @@ function App() {
                 />
               )}
 
-              {/* Recomendaciones por Similitud con IA (scikit-learn TF-IDF - Objetivo Específico 4) */}
               {historialActivo.similares_ia && historialActivo.similares_ia.length > 0 && (
                 <div className="ia-recommendations-box">
                   <div className="ia-rec-header">
-                    <span className="modal-tag">Objetivo Específico 4 · Motor IA scikit-learn (TF-IDF + Similitud Coseno)</span>
+                    <span className="modal-tag">Sugerencias Inteligentes</span>
                     <h4>Libros similares recomendados del catálogo</h4>
                   </div>
                   <div className="ia-rec-grid">
@@ -1378,13 +1504,12 @@ function App() {
           </div>
         )}
 
-        {/* Modal de Suscripción a Alerta de Baja de Precio por Correo Electrónico (RF-07 / RF-08) */}
         {modalAlertaLibro && (
           <div className="modal-overlay" onClick={() => setModalAlertaLibro(null)}>
             <div className="modal-history-card modal-alert-box" onClick={(e) => e.stopPropagation()}>
               <div className="modal-history-header">
                 <div>
-                  <span className="modal-tag">RF-07 y RF-08 · Sistema de Alertas por Correo Electrónico</span>
+                  <span className="modal-tag">Notificaciones de Ofertas</span>
                   <h3>Crear Alerta de Precio: {modalAlertaLibro.titulo}</h3>
                   <p className="modal-sub">
                     Te enviaremos un correo electrónico apenas detectemos una baja de precio o cuando alcance tu monto objetivo en cualquiera de las 5 librerías.
