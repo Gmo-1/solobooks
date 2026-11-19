@@ -344,13 +344,15 @@ function App() {
   const [paginaAdmin, setPaginaAdmin] = useState(1);
   const LIBROS_POR_PAGINA = 6;
 
-  // Estado para sistema de alertas de precios por correo (RF-07 y RF-08 - Sprint 3)
+  // Estado para sistema de alertas de precios por correo
   const [modalAlertaLibro, setModalAlertaLibro] = useState(null);
   const [emailAlerta, setEmailAlerta] = useState('');
   const [precioMetaAlerta, setPrecioMetaAlerta] = useState('');
   const [enviandoAlerta, setEnviandoAlerta] = useState(false);
   const [mensajeAlerta, setMensajeAlerta] = useState(null);
   const [alertasRegistradas, setAlertasRegistradas] = useState([]);
+  const [filtroCorreoAlerta, setFiltroCorreoAlerta] = useState('');
+  const [libroSeleccionadoAlertaId, setLibroSeleccionadoAlertaId] = useState('');
 
   const [metricas, setMetricas] = useState({
     total_libros: 0,
@@ -729,15 +731,31 @@ function App() {
               Catálogo y Comparador
             </button>
             <button
-              className={`nav-tab-btn ${vistaActiva === 'admin' ? 'active' : ''}`}
-              onClick={() => setVistaActiva('admin')}
+              className={`nav-tab-btn ${vistaActiva === 'alertas' ? 'active' : ''}`}
+              onClick={() => setVistaActiva('alertas')}
             >
-              Panel de Control ({alertasRegistradas.length} Alertas)
+              Alertas de Precio ({alertasRegistradas.length})
             </button>
           </nav>
 
-          <div className="header-status">
-            <span className="status-indicator"></span> 5 Librerías en Línea
+          <div className="header-status" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <span><span className="status-indicator"></span> 5 Librerías en Línea</span>
+            <button
+              type="button"
+              onClick={() => setVistaActiva(vistaActiva === 'admin' ? 'catalogo' : 'admin')}
+              style={{
+                background: vistaActiva === 'admin' ? '#2563eb' : 'rgba(30, 41, 59, 0.7)',
+                color: vistaActiva === 'admin' ? '#ffffff' : '#94a3b8',
+                border: '1px solid #334155',
+                borderRadius: '6px',
+                padding: '0.32rem 0.65rem',
+                fontSize: '0.76rem',
+                cursor: 'pointer',
+              }}
+              title="Acceso de administrador para gestión y sincronización"
+            >
+              {vistaActiva === 'admin' ? 'Salir de Admin' : 'Administración'}
+            </button>
           </div>
         </div>
       </header>
@@ -1059,9 +1077,135 @@ function App() {
               </>
             )}
           </section>
+        ) : vistaActiva === 'alertas' ? (
+          /* ========================================================== */
+          /* VISTA 2: ALERTAS DE PRECIO PARA LECTORES                   */
+          /* ========================================================== */
+          <section className="admin-view">
+            <div className="hero-search-section" style={{ marginBottom: '1.5rem' }}>
+              <h2>Alertas de Baja de Precio por Correo Electrónico</h2>
+              <p>
+                Recibe una notificación automática en tu correo cuando el libro que buscas alcance tu precio objetivo en cualquiera de las 5 librerías chilenas monitoreadas.
+              </p>
+            </div>
+
+            {/* Tarjeta para crear una nueva alerta desde esta misma sección */}
+            <div className="action-card" style={{ marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
+              <div className="action-card-text">
+                <h3>Configurar una nueva alerta de precio</h3>
+                <p>Selecciona un libro del catálogo para definir tu precio objetivo en CLP y tu correo electrónico.</p>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                <select
+                  className="filter-select"
+                  value={libroSeleccionadoAlertaId}
+                  onChange={(e) => setLibroSeleccionadoAlertaId(e.target.value)}
+                  style={{ minWidth: '250px' }}
+                >
+                  <option value="">Selecciona un libro del catálogo...</option>
+                  {libros.map((lib) => (
+                    <option key={lib.id} value={lib.id}>
+                      {lib.titulo} ({formatearPrecio(lib.mejor_precio)})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="btn-action"
+                  onClick={() => {
+                    const libObj = libros.find((l) => String(l.id) === String(libroSeleccionadoAlertaId)) || libros[0];
+                    if (libObj) handleAbrirModalAlerta(libObj);
+                  }}
+                >
+                  <IconBell /> Crear Alerta de Precio
+                </button>
+              </div>
+            </div>
+
+            {/* Tabla de Alertas de Precio con filtro por correo */}
+            <div className="db-table-card" style={{ marginBottom: '1.5rem' }}>
+              <div className="db-table-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+                <div>
+                  <h3>Mis Suscripciones de Alertas Activas</h3>
+                  <p className="db-table-hint">
+                    Filtra por tu correo electrónico para consultar el estado de tus libros monitoreados o cancelar una suscripción.
+                  </p>
+                </div>
+                <div>
+                  <input
+                    type="text"
+                    className="filter-select"
+                    placeholder="Filtrar por correo electrónico..."
+                    value={filtroCorreoAlerta}
+                    onChange={(e) => setFiltroCorreoAlerta(e.target.value)}
+                    style={{ minWidth: '240px', padding: '0.45rem 0.75rem' }}
+                  />
+                </div>
+              </div>
+              <div className="table-responsive">
+                <table className="custom-table compact">
+                  <thead>
+                    <tr>
+                      <th>N°</th>
+                      <th>Libro Monitoreado</th>
+                      <th>Correo del Lector</th>
+                      <th>Meta de Precio</th>
+                      <th>Estado / Notificación</th>
+                      <th>Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {alertasRegistradas.filter((al) =>
+                      !filtroCorreoAlerta.trim() ||
+                      (al.email || '').toLowerCase().includes(filtroCorreoAlerta.trim().toLowerCase()) ||
+                      (al.titulo || '').toLowerCase().includes(filtroCorreoAlerta.trim().toLowerCase())
+                    ).length === 0 ? (
+                      <tr>
+                        <td colSpan="6" style={{ textAlign: 'center', color: '#94a3b8', padding: '1.5rem' }}>
+                          No hay alertas registradas para este filtro. Puedes activar una arriba o desde cualquier libro del catálogo.
+                        </td>
+                      </tr>
+                    ) : (
+                      alertasRegistradas
+                        .filter((al) =>
+                          !filtroCorreoAlerta.trim() ||
+                          (al.email || '').toLowerCase().includes(filtroCorreoAlerta.trim().toLowerCase()) ||
+                          (al.titulo || '').toLowerCase().includes(filtroCorreoAlerta.trim().toLowerCase())
+                        )
+                        .map((al, idx) => (
+                          <tr key={al.id}>
+                            <td>#{idx + 1}</td>
+                            <td><strong>{al.titulo}</strong></td>
+                            <td>{al.email}</td>
+                            <td>{al.precio_objetivo ? formatearPrecio(al.precio_objetivo) : 'Cualquier baja'}</td>
+                            <td>
+                              <span className={`price-delta ${al.notificada ? 'delta-down' : ''}`}>
+                                {al.notificada ? 'Notificada por Email' : 'Monitoreando'}
+                              </span>
+                              {al.ultimo_mensaje && (
+                                <span className="subtext" style={{ marginTop: '0.2rem' }}>{al.ultimo_mensaje}</span>
+                              )}
+                            </td>
+                            <td>
+                              <button
+                                type="button"
+                                className="btn-inline-cancel"
+                                onClick={() => handleEliminarAlerta(al.id)}
+                              >
+                                Eliminar
+                              </button>
+                            </td>
+                          </tr>
+                        ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
         ) : (
           /* ========================================================== */
-          /* VISTA 2: PANEL DE CONTROL Y ALERTAS                        */
+          /* VISTA 3: PANEL DE ADMINISTRACIÓN                           */
           /* ========================================================== */
           <section className="admin-view">
             <div className="metrics-grid">
@@ -1102,7 +1246,7 @@ function App() {
               <div className="action-card-text">
                 <h3>Sincronización Multi-Tienda (5 Librerías Chilenas)</h3>
                 <p>
-                  Ejecuta el orquestador de web scraping sobre <strong>Buscalibre</strong>, <strong>Antártica</strong>, <strong>Feria Chilena del Libro</strong>, <strong>Contrapunto</strong> y <strong>Green Libros</strong> y evalúa las alertas de baja de precio.
+                  Ejecuta el orquestador de web scraping sobre <strong>Buscalibre</strong>, <strong>Antártica</strong>, <strong>Feria Chilena del Libro</strong>, <strong>Contrapunto</strong> y <strong>Green Libros</strong> y evalúa las alertas activas.
                 </p>
               </div>
               <button
@@ -1158,74 +1302,13 @@ function App() {
               </div>
             )}
 
-            {/* Tabla de Alertas de Precio por Correo Electrónico */}
-            <div className="db-table-card" style={{ marginBottom: '1.5rem' }}>
-              <div className="db-table-header">
-                <div>
-                  <h3>Suscripciones de Alertas de Baja de Precio por Correo</h3>
-                  <p className="db-table-hint">
-                    Alertas configuradas por los lectores. Cuando el precio de un libro disminuye o alcanza la meta en CLP, el sistema envía y registra la notificación automáticamente.
-                  </p>
-                </div>
-              </div>
-              <div className="table-responsive">
-                <table className="custom-table compact">
-                  <thead>
-                    <tr>
-                      <th>ID</th>
-                      <th>Libro Monitoreado</th>
-                      <th>Correo del Lector</th>
-                      <th>Meta de Precio</th>
-                      <th>Estado / Última Notificación</th>
-                      <th>Acción</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {alertasRegistradas.length === 0 ? (
-                      <tr>
-                        <td colSpan="6" style={{ textAlign: 'center', color: '#94a3b8' }}>
-                          No hay alertas registradas aún. Puedes crear una desde cualquier tarjeta del catálogo.
-                        </td>
-                      </tr>
-                    ) : (
-                      alertasRegistradas.map((al) => (
-                        <tr key={al.id}>
-                          <td>#{al.id}</td>
-                          <td><strong>{al.titulo}</strong></td>
-                          <td>{al.email}</td>
-                          <td>{al.precio_objetivo ? formatearPrecio(al.precio_objetivo) : 'Cualquier baja'}</td>
-                          <td>
-                            <span className={`price-delta ${al.notificada ? 'delta-down' : ''}`}>
-                              {al.notificada ? 'Notificada por Email' : 'Monitoreando'}
-                            </span>
-                            {al.ultimo_mensaje && (
-                              <span className="subtext" style={{ marginTop: '0.2rem' }}>{al.ultimo_mensaje}</span>
-                            )}
-                          </td>
-                          <td>
-                            <button
-                              type="button"
-                              className="btn-inline-cancel"
-                              onClick={() => handleEliminarAlerta(al.id)}
-                            >
-                              Eliminar
-                            </button>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* Tabla de Base de Datos con Edición de Precios */}
+            {/* Tabla de Base de Datos con Gestión de Precios */}
             <div className="db-table-card">
               <div className="db-table-header">
                 <div>
-                  <h3>Catálogo General de Libros Homologados (ISBN-13)</h3>
+                  <h3>Gestión de Catálogo y Precios Homologados (ISBN-13)</h3>
                   <p className="db-table-hint">
-                    Use <strong>Editar</strong> para simular un cambio de precio o stock en una tienda. En la próxima sincronización se registrará el valor extraído y se evaluarán las alertas de correo.
+                    Administración del catálogo centralizado y control de precios vigentes por librería.
                   </p>
                 </div>
               </div>
