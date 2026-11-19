@@ -19,7 +19,7 @@ CATALOGO_FERIA_CHILENA = [
         "editorial": "Salamandra",
         "isbn": "9788498382662",
         "precio": 16900.0,
-        "url_directa": "https://www.feriachilenadellibro.cl/?s=9788498382662&post_type=product",
+        "url_directa": "https://feriachilenadellibro.cl/producto/9788418174070-harry-potter-y-la-piedra-filosofal-tapa-dura-pop-up/",
         "imagen_url": "/covers/9788498382662.jpg",
     },
     {
@@ -28,7 +28,7 @@ CATALOGO_FERIA_CHILENA = [
         "editorial": "Paidós",
         "isbn": "9788449337284",
         "precio": 18900.0,
-        "url_directa": "https://www.feriachilenadellibro.cl/?s=habitos+atomicos&post_type=product",
+        "url_directa": "https://feriachilenadellibro.cl/producto/9789566434665-habitos-atomicos/",
         "imagen_url": "/covers/9788449337284.jpg",
     },
     {
@@ -37,7 +37,7 @@ CATALOGO_FERIA_CHILENA = [
         "editorial": "Minotauro",
         "isbn": "9789569957543",
         "precio": 13500.0,
-        "url_directa": "https://www.feriachilenadellibro.cl/?s=9789569957543&post_type=product",
+        "url_directa": "https://feriachilenadellibro.cl/producto/9789562476171-el-hobbit/",
         "imagen_url": "/covers/9789569957543.jpg",
     },
     {
@@ -46,7 +46,7 @@ CATALOGO_FERIA_CHILENA = [
         "editorial": "Debolsillo",
         "isbn": "9788466345385",
         "precio": 9900.0,
-        "url_directa": "https://www.feriachilenadellibro.cl/?s=fahrenheit+451&post_type=product",
+        "url_directa": "https://feriachilenadellibro.cl/producto/9789563342352-fahrenheit-451/",
         "imagen_url": "/covers/9788466345385.jpg",
     },
     {
@@ -55,7 +55,7 @@ CATALOGO_FERIA_CHILENA = [
         "editorial": "Debolsillo",
         "isbn": "9788499890944",
         "precio": 9500.0,
-        "url_directa": "https://www.feriachilenadellibro.cl/?s=1984+george+orwell&post_type=product",
+        "url_directa": "https://feriachilenadellibro.cl/producto/9789563341805-1984/",
         "imagen_url": "/covers/9788499890944.jpg",
     },
     {
@@ -64,7 +64,7 @@ CATALOGO_FERIA_CHILENA = [
         "editorial": "Sudamericana",
         "isbn": "9789500738651",
         "precio": 16500.0,
-        "url_directa": "https://www.feriachilenadellibro.cl/?s=cien+anos+de+soledad&post_type=product",
+        "url_directa": "https://feriachilenadellibro.cl/producto/9789877256963-cien-anos-de-soledad/",
         "imagen_url": "/covers/9789500738651.jpg",
     },
     {
@@ -73,7 +73,7 @@ CATALOGO_FERIA_CHILENA = [
         "editorial": "Salamandra",
         "isbn": "9788498381498",
         "precio": 7900.0,
-        "url_directa": "https://www.feriachilenadellibro.cl/?s=el+principito+salamandra&post_type=product",
+        "url_directa": "https://feriachilenadellibro.cl/producto/9789877979015-el-principito/",
         "imagen_url": "/covers/9788498381498.jpg",
     },
     {
@@ -82,7 +82,7 @@ CATALOGO_FERIA_CHILENA = [
         "editorial": "Plaza & Janés",
         "isbn": "9788401383700",
         "precio": 11900.0,
-        "url_directa": "https://www.feriachilenadellibro.cl/?s=la+casa+de+los+espiritus&post_type=product",
+        "url_directa": "https://feriachilenadellibro.cl/producto/9789563257410-la-casa-de-los-espiritus-edicion-limitada/",
         "imagen_url": "/covers/9788401383700.jpg",
     },
 ]

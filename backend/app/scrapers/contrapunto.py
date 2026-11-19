@@ -19,7 +19,7 @@ CATALOGO_CONTRAPUNTO = [
         "editorial": "Salamandra",
         "isbn": "9788498382662",
         "precio": 17800.0,
-        "url_directa": "https://www.contrapunto.cl/buscar?controller=search&s=9788498382662",
+        "url_directa": "https://contrapunto.cl/products/harry-potter-y-la-piedra-filosofal-8",
         "imagen_url": "/covers/9788498382662.jpg",
     },
     {
@@ -28,7 +28,7 @@ CATALOGO_CONTRAPUNTO = [
         "editorial": "Paidós",
         "isbn": "9788449337284",
         "precio": 20900.0,
-        "url_directa": "https://www.contrapunto.cl/buscar?controller=search&s=habitos+atomicos",
+        "url_directa": "https://contrapunto.cl/products/habitos-atomicos",
         "imagen_url": "/covers/9788449337284.jpg",
     },
     {
@@ -37,7 +37,7 @@ CATALOGO_CONTRAPUNTO = [
         "editorial": "Minotauro",
         "isbn": "9789569957543",
         "precio": 14900.0,
-        "url_directa": "https://www.contrapunto.cl/buscar?controller=search&s=el+hobbit",
+        "url_directa": "https://contrapunto.cl/products/el-hobbit-ilustrado-por-el-autor",
         "imagen_url": "/covers/9789569957543.jpg",
     },
     {
@@ -46,7 +46,7 @@ CATALOGO_CONTRAPUNTO = [
         "editorial": "Debolsillo",
         "isbn": "9788466345385",
         "precio": 11200.0,
-        "url_directa": "https://www.contrapunto.cl/buscar?controller=search&s=fahrenheit+451",
+        "url_directa": "https://contrapunto.cl/products/fahrenheit-451",
         "imagen_url": "/covers/9788466345385.jpg",
     },
     {
@@ -55,7 +55,7 @@ CATALOGO_CONTRAPUNTO = [
         "editorial": "Debolsillo",
         "isbn": "9788499890944",
         "precio": 10800.0,
-        "url_directa": "https://www.contrapunto.cl/buscar?controller=search&s=1984+orwell",
+        "url_directa": "https://contrapunto.cl/products/1984",
         "imagen_url": "/covers/9788499890944.jpg",
     },
     {
@@ -64,7 +64,7 @@ CATALOGO_CONTRAPUNTO = [
         "editorial": "Sudamericana",
         "isbn": "9789500738651",
         "precio": 18500.0,
-        "url_directa": "https://www.contrapunto.cl/buscar?controller=search&s=cien+anos+de+soledad",
+        "url_directa": "https://contrapunto.cl/products/cien-anos-de-soledad-edicion-ilustrada",
         "imagen_url": "/covers/9789500738651.jpg",
     },
     {
@@ -73,7 +73,7 @@ CATALOGO_CONTRAPUNTO = [
         "editorial": "Salamandra",
         "isbn": "9788498381498",
         "precio": 8500.0,
-        "url_directa": "https://www.contrapunto.cl/buscar?controller=search&s=el+principito",
+        "url_directa": "https://contrapunto.cl/products/el-principito-14",
         "imagen_url": "/covers/9788498381498.jpg",
     },
     {
@@ -82,7 +82,7 @@ CATALOGO_CONTRAPUNTO = [
         "editorial": "Plaza & Janés",
         "isbn": "9788401383700",
         "precio": 12500.0,
-        "url_directa": "https://www.contrapunto.cl/buscar?controller=search&s=la+casa+de+los+espiritus",
+        "url_directa": "https://contrapunto.cl/products/la-casa-de-los-espiritus-ed-firmada",
         "imagen_url": "/covers/9788401383700.jpg",
     },
 ]

@@ -53,28 +53,38 @@ def precios_actuales_por_tienda(db: Session, libro_id: int) -> list:
         anterior = datos["registros"][1] if len(datos["registros"]) > 1 else None
         variacion = round(actual.precio - anterior.precio, 2) if anterior else 0.0
 
-        # Generar enlace seguro hacia la tienda original (usando el título tras ':' en Antártica si tiene subtítulo como Sapiens)
+        # Generar enlace seguro hacia la tienda original limpiando subtítulos entre paréntesis o signos
         titulo_libro = actual.libro.titulo if actual.libro else ""
         editorial_libro = actual.libro.editorial if (actual.libro and actual.libro.editorial) else ""
-        titulo_limpio_busqueda = re.sub(r"[:\-–—]+", " ", titulo_libro)
-        titulo_limpio_busqueda = re.sub(r"\s+", " ", titulo_limpio_busqueda).strip()
+        titulo_sin_paren = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", titulo_libro)
+        titulo_limpio_busqueda = re.sub(r"[:\-–—|/º°]+", " ", titulo_sin_paren)
+        titulo_limpio_busqueda = re.sub(r"\s+", " ", titulo_limpio_busqueda).strip() or titulo_libro
+
+        url_guardada = actual.url_producto or ""
+        # Descartar URLs antiguas que redirigen al home o 404
+        if (
+            "controller=search" in url_guardada
+            or ("feriachilenadellibro.cl/?s=" in url_guardada and "dgwt_wcas=1" not in url_guardada)
+            or "ebookspatagonia.com/catalogo" in url_guardada
+        ):
+            url_guardada = ""
 
         nombre_low = nombre.lower()
         if "buscalibre" in nombre_low:
             query_bl = urllib.parse.quote(f"{titulo_limpio_busqueda} {editorial_libro}".strip())
-            url_final = actual.url_producto or f"https://www.buscalibre.cl/libros/search?q={query_bl}"
+            url_final = url_guardada or f"https://www.buscalibre.cl/libros/search?q={query_bl}"
         elif "feria" in nombre_low:
             query_fc = urllib.parse.quote(titulo_limpio_busqueda)
-            url_final = actual.url_producto or f"https://www.feriachilenadellibro.cl/?s={query_fc}&post_type=product"
+            url_final = url_guardada or f"https://feriachilenadellibro.cl/?s={query_fc}&post_type=product&dgwt_wcas=1"
         elif "contrapunto" in nombre_low:
             query_cp = urllib.parse.quote(titulo_limpio_busqueda)
-            url_final = actual.url_producto or f"https://www.contrapunto.cl/buscar?controller=search&s={query_cp}"
+            url_final = url_guardada or f"https://contrapunto.cl/search?q={query_cp}&options%5Bprefix%5D=last"
         elif "patagonia" in nombre_low or "ebook" in nombre_low:
             query_ep = urllib.parse.quote(titulo_limpio_busqueda)
-            url_final = actual.url_producto or f"https://www.ebookspatagonia.com/catalogo?q={query_ep}"
+            url_final = url_guardada or f"https://www.buscalibre.cl/libros/search?q={query_ep}+ebook"
         else:
             query_ant = urllib.parse.quote(titulo_limpio_busqueda)
-            url_final = actual.url_producto or f"https://www.antartica.cl/catalogsearch/result/?q={query_ant}"
+            url_final = url_guardada or f"https://www.antartica.cl/catalogsearch/result/?q={query_ant}"
 
         resultado.append({
             "historial_id": actual.id,

@@ -162,16 +162,47 @@ def mini_scraping_bajo_demanda(db: Session, consulta: str, max_nuevos: int = 3) 
                 db.commit()
                 db.refresh(nuevo_libro)
 
-                q_enc = urllib.parse.quote(ficha_bl["titulo"])
+                q_limpio_tienda = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", ficha_bl["titulo"])
+                q_limpio_tienda = re.sub(r"[:\-–—|/º°]+", " ", q_limpio_tienda)
+                q_limpio_tienda = re.sub(r"\s+", " ", q_limpio_tienda).strip() or ficha_bl["titulo"]
+                q_enc = urllib.parse.quote(q_limpio_tienda)
                 ahora = datetime.now(timezone.utc)
+
+                # Resolver URL directa en Contrapunto (Shopify API)
+                url_cp = f"https://contrapunto.cl/search?q={q_enc}&options%5Bprefix%5D=last"
+                try:
+                    rcp = requests.get(
+                        f"https://contrapunto.cl/search/suggest.json?q={q_enc}&resources[type]=product",
+                        headers=HEADERS,
+                        timeout=3,
+                    ).json()
+                    prods_cp = rcp.get("resources", {}).get("results", {}).get("products", [])
+                    if prods_cp and prods_cp[0].get("url"):
+                        url_cp = "https://contrapunto.cl" + prods_cp[0]["url"].split("?")[0]
+                except Exception:
+                    pass
+
+                # Resolver URL directa en Feria Chilena del Libro
+                url_fc = f"https://feriachilenadellibro.cl/?s={q_enc}&post_type=product&dgwt_wcas=1"
+                try:
+                    rfc = requests.get(url_fc, headers=HEADERS, timeout=3)
+                    if "/producto/" in rfc.url:
+                        url_fc = rfc.url
+                    else:
+                        sfc = BeautifulSoup(rfc.text, "html.parser")
+                        afc = sfc.select_one("a[href*='/producto/']")
+                        if afc and afc.get("href"):
+                            url_fc = afc.get("href")
+                except Exception:
+                    pass
 
                 # Registrar lecturas en las 5 librerías (previa y actual para trazabilidad histórica)
                 cotizaciones = [
                     ("Buscalibre", ficha_bl["precio"], "fisico", url_prod_bl, 1.06),
                     ("Antartica", round(ficha_bl["precio"] * 1.12, -1), "fisico", f"https://www.antartica.cl/catalogsearch/result/?q={q_enc}", 1.15),
-                    ("Feria Chilena del Libro", round(ficha_bl["precio"] * 1.05, -1), "fisico", f"https://www.feriachilenadellibro.cl/?s={q_enc}&post_type=product", 1.09),
-                    ("Contrapunto", round(ficha_bl["precio"] * 1.16, -1), "fisico", f"https://www.contrapunto.cl/buscar?controller=search&s={q_enc}", 1.16),
-                    ("Ebooks Patagonia", round(ficha_bl["precio"] * 0.62, -1), "digital", f"https://www.ebookspatagonia.com/catalogo?q={q_enc}", 0.68),
+                    ("Feria Chilena del Libro", round(ficha_bl["precio"] * 1.05, -1), "fisico", url_fc, 1.09),
+                    ("Contrapunto", round(ficha_bl["precio"] * 1.16, -1), "fisico", url_cp, 1.16),
+                    ("Ebooks Patagonia", round(ficha_bl["precio"] * 0.62, -1), "digital", f"https://www.buscalibre.cl/libros/search?q={q_enc}+ebook", 0.68),
                 ]
 
                 for nombre_t, p_actual, fmt, u_prod, factor_prev in cotizaciones:

@@ -14,7 +14,7 @@ CATALOGO_DIGITAL = [
         "editorial": "Salamandra",
         "isbn": "9788498382662",
         "precio": 8990.0,
-        "url_directa": "https://www.ebookspatagonia.com/catalogo?q=Harry+Potter+y+la+Piedra+Filosofal",
+        "url_directa": "https://www.buscalibre.cl/libros/search?q=Harry+Potter+y+la+Piedra+Filosofal+ebook",
         "imagen_url": "/covers/9788498382662.jpg",
     },
     {
@@ -23,7 +23,7 @@ CATALOGO_DIGITAL = [
         "editorial": "Paidós",
         "isbn": "9788449337284",
         "precio": 10990.0,
-        "url_directa": "https://www.ebookspatagonia.com/catalogo?q=Habitos+Atomicos",
+        "url_directa": "https://www.buscalibre.cl/libros/search?q=Habitos+Atomicos+ebook",
         "imagen_url": "/covers/9788449337284.jpg",
     },
     {
@@ -32,7 +32,7 @@ CATALOGO_DIGITAL = [
         "editorial": "Minotauro",
         "isbn": "9789569957543",
         "precio": 8490.0,
-        "url_directa": "https://www.ebookspatagonia.com/catalogo?q=El+Hobbit",
+        "url_directa": "https://www.buscalibre.cl/libros/search?q=El+Hobbit+ebook",
         "imagen_url": "/covers/9789569957543.jpg",
     },
     {
@@ -41,7 +41,7 @@ CATALOGO_DIGITAL = [
         "editorial": "Debolsillo",
         "isbn": "9788466345385",
         "precio": 6490.0,
-        "url_directa": "https://www.ebookspatagonia.com/catalogo?q=Fahrenheit+451",
+        "url_directa": "https://www.buscalibre.cl/libros/search?q=Fahrenheit+451+ebook",
         "imagen_url": "/covers/9788466345385.jpg",
     },
     {
@@ -50,7 +50,7 @@ CATALOGO_DIGITAL = [
         "editorial": "Debolsillo",
         "isbn": "9788499890944",
         "precio": 6290.0,
-        "url_directa": "https://www.ebookspatagonia.com/catalogo?q=1984+George+Orwell",
+        "url_directa": "https://www.buscalibre.cl/libros/search?q=1984+George+Orwell+ebook",
         "imagen_url": "/covers/9788499890944.jpg",
     },
     {
@@ -59,7 +59,7 @@ CATALOGO_DIGITAL = [
         "editorial": "Sudamericana",
         "isbn": "9789500738651",
         "precio": 9490.0,
-        "url_directa": "https://www.ebookspatagonia.com/catalogo?q=Cien+Anos+de+Soledad",
+        "url_directa": "https://www.buscalibre.cl/libros/search?q=Cien+Anos+de+Soledad+ebook",
         "imagen_url": "/covers/9789500738651.jpg",
     },
     {
@@ -68,7 +68,7 @@ CATALOGO_DIGITAL = [
         "editorial": "Salamandra",
         "isbn": "9788498381498",
         "precio": 4490.0,
-        "url_directa": "https://www.ebookspatagonia.com/catalogo?q=El+Principito",
+        "url_directa": "https://www.buscalibre.cl/libros/search?q=El+Principito+ebook",
         "imagen_url": "/covers/9788498381498.jpg",
     },
     {
@@ -77,7 +77,7 @@ CATALOGO_DIGITAL = [
         "editorial": "Plaza & Janés",
         "isbn": "9788401383700",
         "precio": 7490.0,
-        "url_directa": "https://www.ebookspatagonia.com/catalogo?q=La+Casa+de+los+Espiritus",
+        "url_directa": "https://www.buscalibre.cl/libros/search?q=La+Casa+de+los+Espiritus+ebook",
         "imagen_url": "/covers/9788401383700.jpg",
     },
 ]
