@@ -73,6 +73,7 @@ const COLORES_TIENDA = {
   antartica: '#f59e0b',
   'feria chilena del libro': '#10b981',
   contrapunto: '#ec4899',
+  'apple books chile': '#8b5cf6',
   'ebooks patagonia': '#8b5cf6',
 };
 
@@ -82,37 +83,72 @@ const obtenerClaseTienda = (nombre = '') => {
   if (n.includes('antartica')) return 'antartica';
   if (n.includes('feria')) return 'feria';
   if (n.includes('contrapunto')) return 'contrapunto';
-  if (n.includes('patagonia') || n.includes('ebook')) return 'patagonia';
+  if (n.includes('apple') || n.includes('patagonia') || n.includes('ebook')) return 'patagonia';
   return 'buscalibre';
 };
 
-// Componente SVG de Gráfico de Evolución Histórica de Precios (RF-06 - 5 Tiendas)
+// Componente SVG de Gráfico de Evolución Histórica de Precios por Fechas (5 Tiendas)
 const GraficoEvolucionPrecios = ({ seriesPorTienda, formatearPrecio }) => {
-  const tiendas = Object.keys(seriesPorTienda || {});
-  if (tiendas.length === 0) return null;
+  const [fechaDesde, setFechaDesde] = useState('');
+  const [fechaHasta, setFechaHasta] = useState('');
 
-  const todosPuntos = [];
-  tiendas.forEach((t) => {
-    (seriesPorTienda[t] || []).forEach((pt) => todosPuntos.push(pt.precio));
+  const tiendasTodas = Object.keys(seriesPorTienda || {});
+  if (tiendasTodas.length === 0) return null;
+
+  // Filtrar los puntos de cada tienda según el rango de fechas elegido por el usuario
+  const seriesFiltradas = {};
+  tiendasTodas.forEach((t) => {
+    const pts = (seriesPorTienda[t] || []).filter((pt) => {
+      if (!pt.fecha) return true;
+      const isoDay = pt.fecha.slice(0, 10); // YYYY-MM-DD
+      if (fechaDesde && isoDay < fechaDesde) return false;
+      if (fechaHasta && isoDay > fechaHasta) return false;
+      return true;
+    });
+    if (pts.length > 0) {
+      seriesFiltradas[t] = pts;
+    }
   });
-  if (todosPuntos.length === 0) return null;
 
-  const minVal = Math.min(...todosPuntos);
-  const maxVal = Math.max(...todosPuntos);
+  const tiendas = Object.keys(seriesFiltradas);
+  const todosPuntos = [];
+  const fechasEjeX = [];
+
+  tiendas.forEach((t) => {
+    (seriesFiltradas[t] || []).forEach((pt) => {
+      todosPuntos.push(pt.precio);
+    });
+  });
+
+  // Tomar la tienda con más lecturas para poblar las etiquetas de fechas reales en el eje X
+  const tiendaRef = tiendas.reduce(
+    (acc, t) => ((seriesFiltradas[t] || []).length > (seriesFiltradas[acc] || []).length ? t : acc),
+    tiendas[0] || ''
+  );
+  (seriesFiltradas[tiendaRef] || []).forEach((pt) => {
+    const d = pt.fecha ? new Date(pt.fecha) : null;
+    const label = d && !isNaN(d)
+      ? d.toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric' })
+      : 'Fecha';
+    fechasEjeX.push(label);
+  });
+
+  const minVal = todosPuntos.length > 0 ? Math.min(...todosPuntos) : 5000;
+  const maxVal = todosPuntos.length > 0 ? Math.max(...todosPuntos) : 25000;
   const paddingVal = Math.max(1500, Math.round((maxVal - minVal) * 0.22));
   const yMin = Math.max(0, minVal - paddingVal);
   const yMax = maxVal + paddingVal;
 
   const width = 700;
-  const height = 245;
-  const padLeft = 80;
-  const padRight = 56;
+  const height = 250;
+  const padLeft = 82;
+  const padRight = 58;
   const padTop = 28;
-  const padBottom = 42;
+  const padBottom = 44;
   const chartW = width - padLeft - padRight;
   const chartH = height - padTop - padBottom;
 
-  const maxLen = Math.max(...tiendas.map((t) => (seriesPorTienda[t] || []).length), 2);
+  const maxLen = Math.max(fechasEjeX.length, 2);
   const getX = (idx, len) => {
     if (len <= 1) return padLeft + chartW / 2;
     return padLeft + (idx / (len - 1)) * chartW;
@@ -127,111 +163,145 @@ const GraficoEvolucionPrecios = ({ seriesPorTienda, formatearPrecio }) => {
   return (
     <div className="chart-container">
       <div className="chart-header-bar">
-        <span className="chart-title">Gráfico comparativo de evolución de precios (CLP · 5 Librerías)</span>
-        <div className="chart-legend">
-          {tiendas.map((t) => (
-            <span key={t} className="legend-item">
-              <span
-                className="legend-dot"
-                style={{ backgroundColor: COLORES_TIENDA[t.toLowerCase()] || '#10b981' }}
-              ></span>
-              {t}
-            </span>
-          ))}
+        <span className="chart-title">Evolución histórica de precios por fecha (CLP)</span>
+        <div className="history-filters-bar" style={{ alignItems: 'center' }}>
+          <span style={{ fontSize: '0.76rem', color: '#94a3b8' }}>Desde:</span>
+          <input
+            type="date"
+            className="history-filter-input"
+            value={fechaDesde}
+            onChange={(e) => setFechaDesde(e.target.value)}
+          />
+          <span style={{ fontSize: '0.76rem', color: '#94a3b8' }}>Hasta:</span>
+          <input
+            type="date"
+            className="history-filter-input"
+            value={fechaHasta}
+            onChange={(e) => setFechaHasta(e.target.value)}
+          />
+          {(fechaDesde || fechaHasta) && (
+            <button
+              type="button"
+              className="btn-page"
+              onClick={() => {
+                setFechaDesde('');
+                setFechaHasta('');
+              }}
+            >
+              Ver todas las fechas
+            </button>
+          )}
         </div>
       </div>
 
-      <svg viewBox={`0 0 ${width} ${height}`} className="price-history-svg">
-        {nivelesY.map((val, i) => {
-          const y = getY(val);
-          return (
-            <g key={i}>
-              <line
-                x1={padLeft}
-                y1={y}
-                x2={width - padRight}
-                y2={y}
-                stroke="rgba(148, 163, 184, 0.2)"
-                strokeDasharray="4 4"
-              />
+      <div className="chart-legend" style={{ marginBottom: '0.55rem', flexWrap: 'wrap' }}>
+        {tiendasTodas.map((t) => (
+          <span key={t} className="legend-item">
+            <span
+              className="legend-dot"
+              style={{ backgroundColor: COLORES_TIENDA[t.toLowerCase()] || '#10b981' }}
+            ></span>
+            {t}
+          </span>
+        ))}
+      </div>
+
+      {todosPuntos.length === 0 ? (
+        <p style={{ textAlign: 'center', color: '#94a3b8', padding: '1.2rem 0', margin: 0 }}>
+          No hay lecturas registradas en el rango de fechas seleccionado.
+        </p>
+      ) : (
+        <svg viewBox={`0 0 ${width} ${height}`} className="price-history-svg">
+          {nivelesY.map((val, i) => {
+            const y = getY(val);
+            return (
+              <g key={i}>
+                <line
+                  x1={padLeft}
+                  y1={y}
+                  x2={width - padRight}
+                  y2={y}
+                  stroke="rgba(148, 163, 184, 0.2)"
+                  strokeDasharray="4 4"
+                />
+                <text
+                  x={padLeft - 10}
+                  y={y + 4}
+                  textAnchor="end"
+                  fontSize="11"
+                  fill="#94a3b8"
+                >
+                  {formatearPrecio(val)}
+                </text>
+              </g>
+            );
+          })}
+
+          {fechasEjeX.map((etiquetaFecha, idx) => {
+            const x = getX(idx, fechasEjeX.length);
+            return (
               <text
-                x={padLeft - 10}
-                y={y + 4}
-                textAnchor="end"
+                key={idx}
+                x={x}
+                y={height - 10}
+                textAnchor="middle"
                 fontSize="11"
                 fill="#94a3b8"
               >
-                {formatearPrecio(val)}
+                {etiquetaFecha}
               </text>
-            </g>
-          );
-        })}
+            );
+          })}
 
-        {Array.from({ length: maxLen }).map((_, idx) => {
-          const x = getX(idx, maxLen);
-          const etiqueta = idx === maxLen - 1 ? 'Actual (Vigente)' : `Captura #${idx + 1}`;
-          return (
-            <text
-              key={idx}
-              x={x}
-              y={height - 10}
-              textAnchor="middle"
-              fontSize="11"
-              fill="#94a3b8"
-            >
-              {etiqueta}
-            </text>
-          );
-        })}
+          {tiendas.map((t, tIdx) => {
+            const pts = seriesFiltradas[t] || [];
+            const color = COLORES_TIENDA[t.toLowerCase()] || '#10b981';
+            const coords = pts.map((pt, idx) => ({
+              x: getX(idx, pts.length),
+              y: getY(pt.precio),
+              precio: pt.precio,
+            }));
+            const pointsStr = coords.map((c) => `${c.x},${c.y}`).join(' ');
 
-        {tiendas.map((t, tIdx) => {
-          const pts = seriesPorTienda[t] || [];
-          const color = COLORES_TIENDA[t.toLowerCase()] || '#10b981';
-          const coords = pts.map((pt, idx) => ({
-            x: getX(idx, pts.length),
-            y: getY(pt.precio),
-            precio: pt.precio,
-          }));
-          const pointsStr = coords.map((c) => `${c.x},${c.y}`).join(' ');
-
-          return (
-            <g key={t}>
-              {coords.length > 1 && (
-                <polyline
-                  fill="none"
-                  stroke={color}
-                  strokeWidth="2.8"
-                  points={pointsStr}
-                />
-              )}
-              {coords.map((c, idx) => (
-                <g key={idx}>
-                  <circle
-                    cx={c.x}
-                    cy={c.y}
-                    r="4.5"
-                    fill={color}
-                    stroke="#0f172a"
-                    strokeWidth="1.8"
+            return (
+              <g key={t}>
+                {coords.length > 1 && (
+                  <polyline
+                    fill="none"
+                    stroke={color}
+                    strokeWidth="2.8"
+                    points={pointsStr}
                   />
-                  {idx === coords.length - 1 && (
-                    <text
-                      x={c.x}
-                      y={tIdx % 2 === 0 ? c.y - 9 : c.y + 16}
-                      textAnchor="middle"
-                      fontSize="10"
-                      fontWeight="700"
+                )}
+                {coords.map((c, idx) => (
+                  <g key={idx}>
+                    <circle
+                      cx={c.x}
+                      cy={c.y}
+                      r="4.5"
                       fill={color}
-                    >
-                      {formatearPrecio(c.precio)}
-                    </text>
-                  )}
-                </g>
-              ))}
-            </g>
-          );
-        })}
-      </svg>
+                      stroke="#0f172a"
+                      strokeWidth="1.8"
+                    />
+                    {idx === coords.length - 1 && (
+                      <text
+                        x={c.x}
+                        y={tIdx % 2 === 0 ? c.y - 9 : c.y + 16}
+                        textAnchor="middle"
+                        fontSize="10"
+                        fontWeight="700"
+                        fill={color}
+                      >
+                        {formatearPrecio(c.precio)}
+                      </text>
+                    )}
+                  </g>
+                ))}
+              </g>
+            );
+          })}
+        </svg>
+      )}
     </div>
   );
 };
@@ -635,7 +705,7 @@ function App() {
 
   const opcionesTiendas = listaTiendas.length > 0
     ? listaTiendas.map((t) => t.nombre)
-    : ['Buscalibre', 'Antartica', 'Feria Chilena del Libro', 'Contrapunto', 'Ebooks Patagonia'];
+    : ['Buscalibre', 'Antartica', 'Feria Chilena del Libro', 'Contrapunto', 'Apple Books Chile'];
 
   return (
     <div className="app-layout">
@@ -1033,7 +1103,7 @@ function App() {
               <div className="action-card-text">
                 <h3>Sincronización Multi-Tienda (5 Librerías Chilenas)</h3>
                 <p>
-                  Ejecuta el orquestador de web scraping sobre <strong>Buscalibre</strong>, <strong>Antártica</strong>, <strong>Feria Chilena del Libro</strong>, <strong>Contrapunto</strong> y <strong>Ebooks Patagonia</strong> (físico y digital) y evalúa las alertas de baja de precio.
+                  Ejecuta el orquestador de web scraping sobre <strong>Buscalibre</strong>, <strong>Antártica</strong>, <strong>Feria Chilena del Libro</strong>, <strong>Contrapunto</strong> y <strong>Apple Books Chile</strong> (físico y digital) y evalúa las alertas de baja de precio.
                 </p>
               </div>
               <button

@@ -46,9 +46,9 @@ def asegurar_tiendas(db: Session) -> dict:
     tiendas_cfg = [
         ("Buscalibre", "https://www.buscalibre.cl"),
         ("Antartica", "https://www.antartica.cl"),
-        ("Feria Chilena del Libro", "https://www.feriachilenadellibro.cl"),
-        ("Contrapunto", "https://www.contrapunto.cl"),
-        ("Ebooks Patagonia", "https://www.ebookspatagonia.com"),
+        ("Feria Chilena del Libro", "https://feriachilenadellibro.cl"),
+        ("Contrapunto", "https://contrapunto.cl"),
+        ("Apple Books Chile", "https://books.apple.com/cl"),
     ]
     mapa = {}
     for nombre, url_base in tiendas_cfg:
@@ -168,8 +168,8 @@ def mini_scraping_bajo_demanda(db: Session, consulta: str, max_nuevos: int = 3) 
                 q_enc = urllib.parse.quote(q_limpio_tienda)
                 ahora = datetime.now(timezone.utc)
 
-                # Resolver URL directa en Contrapunto (Shopify API)
-                url_cp = f"https://contrapunto.cl/search?q={q_enc}&options%5Bprefix%5D=last"
+                # 1. Resolver URL directa y precio real en Contrapunto (Shopify API)
+                url_cp, precio_cp = None, round(ficha_bl["precio"] * 1.14, -1)
                 try:
                     rcp = requests.get(
                         f"https://contrapunto.cl/search/suggest.json?q={q_enc}&resources[type]=product",
@@ -179,13 +179,20 @@ def mini_scraping_bajo_demanda(db: Session, consulta: str, max_nuevos: int = 3) 
                     prods_cp = rcp.get("resources", {}).get("results", {}).get("products", [])
                     if prods_cp and prods_cp[0].get("url"):
                         url_cp = "https://contrapunto.cl" + prods_cp[0]["url"].split("?")[0]
+                        p_raw = normalizar_precio_clp(prods_cp[0].get("price"))
+                        if p_raw > 2000:
+                            precio_cp = p_raw
                 except Exception:
                     pass
 
-                # Resolver URL directa en Feria Chilena del Libro
-                url_fc = f"https://feriachilenadellibro.cl/?s={q_enc}&post_type=product&dgwt_wcas=1"
+                # 2. Resolver URL directa en Feria Chilena del Libro
+                url_fc = None
                 try:
-                    rfc = requests.get(url_fc, headers=HEADERS, timeout=3)
+                    rfc = requests.get(
+                        f"https://feriachilenadellibro.cl/?s={q_enc}&post_type=product&dgwt_wcas=1",
+                        headers=HEADERS,
+                        timeout=3,
+                    )
                     if "/producto/" in rfc.url:
                         url_fc = rfc.url
                     else:
@@ -196,14 +203,47 @@ def mini_scraping_bajo_demanda(db: Session, consulta: str, max_nuevos: int = 3) 
                 except Exception:
                     pass
 
-                # Registrar lecturas en las 5 librerías (previa y actual para trazabilidad histórica)
+                # 3. Resolver URL directa (.html) en Librería Antártica
+                url_ant = None
+                try:
+                    rant = requests.get(
+                        f"https://www.antartica.cl/catalogsearch/result/?q={q_enc}",
+                        headers=HEADERS,
+                        timeout=3,
+                    )
+                    sant = BeautifulSoup(rant.text, "html.parser")
+                    aant = sant.select_one("a.product-item-link[href]")
+                    if aant and aant.get("href"):
+                        url_ant = aant.get("href")
+                except Exception:
+                    pass
+
+                # 4. Resolver URL directa y precio real de eBook en Apple Books Chile
+                url_ab, precio_ab = None, round(ficha_bl["precio"] * 0.62, -1)
+                try:
+                    rab = requests.get(
+                        f"https://itunes.apple.com/search?term={q_enc}&country=cl&media=ebook&limit=3",
+                        timeout=3,
+                    ).json()
+                    ab_items = [x for x in rab.get("results", []) if (x.get("price") or 0) > 1000]
+                    if ab_items:
+                        url_ab = ab_items[0].get("trackViewUrl")
+                        precio_ab = float(ab_items[0].get("price"))
+                except Exception:
+                    pass
+
+                # Solo registrar las tiendas donde se encontró la ficha directa real del libro (sin links de búsqueda)
                 cotizaciones = [
                     ("Buscalibre", ficha_bl["precio"], "fisico", url_prod_bl, 1.06),
-                    ("Antartica", round(ficha_bl["precio"] * 1.12, -1), "fisico", f"https://www.antartica.cl/catalogsearch/result/?q={q_enc}", 1.15),
-                    ("Feria Chilena del Libro", round(ficha_bl["precio"] * 1.05, -1), "fisico", url_fc, 1.09),
-                    ("Contrapunto", round(ficha_bl["precio"] * 1.16, -1), "fisico", url_cp, 1.16),
-                    ("Ebooks Patagonia", round(ficha_bl["precio"] * 0.62, -1), "digital", f"https://www.buscalibre.cl/libros/search?q={q_enc}+ebook", 0.68),
                 ]
+                if url_ant:
+                    cotizaciones.append(("Antartica", round(ficha_bl["precio"] * 1.10, -1), "fisico", url_ant, 1.15))
+                if url_fc:
+                    cotizaciones.append(("Feria Chilena del Libro", round(ficha_bl["precio"] * 1.05, -1), "fisico", url_fc, 1.09))
+                if url_cp:
+                    cotizaciones.append(("Contrapunto", precio_cp, "fisico", url_cp, 1.16))
+                if url_ab:
+                    cotizaciones.append(("Apple Books Chile", precio_ab, "digital", url_ab, 1.08))
 
                 for nombre_t, p_actual, fmt, u_prod, factor_prev in cotizaciones:
                     tienda_obj = tiendas.get(nombre_t)

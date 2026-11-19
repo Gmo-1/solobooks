@@ -21,7 +21,7 @@ def ejecutar_todos(db: Session) -> dict:
         "Antartica": scrape_antartica,
         "Feria Chilena del Libro": scrape_feria_chilena,
         "Contrapunto": scrape_contrapunto,
-        "Ebooks Patagonia": scrape_ebooks_patagonia,
+        "Apple Books Chile": scrape_ebooks_patagonia,
     }
 
     for nombre, scraper_fn in scrapers.items():

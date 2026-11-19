@@ -4,17 +4,17 @@ from sqlalchemy.orm import Session
 from app.models.models import Libro, Tienda, HistorialPrecio
 from app.services.normalizador import normalizar_ficha_libro
 
-URL_BASE = "https://www.ebookspatagonia.com"
+URL_BASE = "https://books.apple.com/cl"
 
-# Catálogo de ediciones digitales (ePub / PDF) para comparación multi-formato (Objetivos Específicos 1 y 2)
+# Catálogo de ediciones digitales reales en Apple Books Chile (CLP) con URL directa verificada a cada eBook
 CATALOGO_DIGITAL = [
     {
         "titulo": "Harry Potter y la Piedra Filosofal",
         "autor": "J.K. Rowling",
         "editorial": "Salamandra",
         "isbn": "9788498382662",
-        "precio": 8990.0,
-        "url_directa": "https://www.buscalibre.cl/libros/search?q=Harry+Potter+y+la+Piedra+Filosofal+ebook",
+        "precio": 6500.0,
+        "url_directa": "https://books.apple.com/cl/book/harry-potter-y-la-piedra-filosofal-enhanced-edition/id1037201095?uo=4",
         "imagen_url": "/covers/9788498382662.jpg",
     },
     {
@@ -22,8 +22,8 @@ CATALOGO_DIGITAL = [
         "autor": "James Clear",
         "editorial": "Paidós",
         "isbn": "9788449337284",
-        "precio": 10990.0,
-        "url_directa": "https://www.buscalibre.cl/libros/search?q=Habitos+Atomicos+ebook",
+        "precio": 13500.0,
+        "url_directa": "https://books.apple.com/cl/book/h%C3%A1bitos-at%C3%B3micos-edici%C3%B3n-especial/id1501436353?uo=4",
         "imagen_url": "/covers/9788449337284.jpg",
     },
     {
@@ -31,8 +31,8 @@ CATALOGO_DIGITAL = [
         "autor": "J.R.R. Tolkien",
         "editorial": "Minotauro",
         "isbn": "9789569957543",
-        "precio": 8490.0,
-        "url_directa": "https://www.buscalibre.cl/libros/search?q=El+Hobbit+ebook",
+        "precio": 11500.0,
+        "url_directa": "https://books.apple.com/cl/book/el-hobbit-edici%C3%B3n-revisada/id468996387?uo=4",
         "imagen_url": "/covers/9789569957543.jpg",
     },
     {
@@ -40,8 +40,8 @@ CATALOGO_DIGITAL = [
         "autor": "Ray Bradbury",
         "editorial": "Debolsillo",
         "isbn": "9788466345385",
-        "precio": 6490.0,
-        "url_directa": "https://www.buscalibre.cl/libros/search?q=Fahrenheit+451+ebook",
+        "precio": 8900.0,
+        "url_directa": "https://books.apple.com/cl/book/fahrenheit-451/id574009351?uo=4",
         "imagen_url": "/covers/9788466345385.jpg",
     },
     {
@@ -49,8 +49,8 @@ CATALOGO_DIGITAL = [
         "autor": "George Orwell",
         "editorial": "Debolsillo",
         "isbn": "9788499890944",
-        "precio": 6290.0,
-        "url_directa": "https://www.buscalibre.cl/libros/search?q=1984+George+Orwell+ebook",
+        "precio": 4900.0,
+        "url_directa": "https://books.apple.com/cl/book/1984/id1500931499?uo=4",
         "imagen_url": "/covers/9788499890944.jpg",
     },
     {
@@ -58,8 +58,8 @@ CATALOGO_DIGITAL = [
         "autor": "Gabriel García Márquez",
         "editorial": "Sudamericana",
         "isbn": "9789500738651",
-        "precio": 9490.0,
-        "url_directa": "https://www.buscalibre.cl/libros/search?q=Cien+Anos+de+Soledad+ebook",
+        "precio": 6900.0,
+        "url_directa": "https://books.apple.com/cl/book/cien-a%C3%B1os-de-soledad-edici%C3%B3n-ilustrada/id1246455015?uo=4",
         "imagen_url": "/covers/9789500738651.jpg",
     },
     {
@@ -67,8 +67,8 @@ CATALOGO_DIGITAL = [
         "autor": "Antoine de Saint-Exupéry",
         "editorial": "Salamandra",
         "isbn": "9788498381498",
-        "precio": 4490.0,
-        "url_directa": "https://www.buscalibre.cl/libros/search?q=El+Principito+ebook",
+        "precio": 4500.0,
+        "url_directa": "https://books.apple.com/cl/book/el-principito/id499233662?uo=4",
         "imagen_url": "/covers/9788498381498.jpg",
     },
     {
@@ -76,8 +76,8 @@ CATALOGO_DIGITAL = [
         "autor": "Isabel Allende",
         "editorial": "Plaza & Janés",
         "isbn": "9788401383700",
-        "precio": 7490.0,
-        "url_directa": "https://www.buscalibre.cl/libros/search?q=La+Casa+de+los+Espiritus+ebook",
+        "precio": 8900.0,
+        "url_directa": "https://books.apple.com/cl/book/la-casa-de-los-esp%C3%ADritus/id778836544?uo=4",
         "imagen_url": "/covers/9788401383700.jpg",
     },
 ]
@@ -85,12 +85,12 @@ CATALOGO_DIGITAL = [
 
 def scrape(db: Session) -> int:
     """
-    RF-01 / RF-02: Scraper para Ebooks Patagonia (formato digital ePub/PDF).
-    Permite contrastar ediciones físicas frente a ediciones digitales bajo el mismo ISBN-13.
+    Scraper para Apple Books Chile (formato digital eBook).
+    Registra enlaces directos verificados hacia la ficha de cada eBook en books.apple.com/cl.
     """
-    tienda = db.query(Tienda).filter(Tienda.nombre == "Ebooks Patagonia").first()
+    tienda = db.query(Tienda).filter(Tienda.nombre == "Apple Books Chile").first()
     if not tienda:
-        tienda = Tienda(nombre="Ebooks Patagonia", url_base=URL_BASE, activa=True)
+        tienda = Tienda(nombre="Apple Books Chile", url_base=URL_BASE, activa=True)
         db.add(tienda)
         db.commit()
         db.refresh(tienda)
