@@ -289,8 +289,9 @@ def mini_scraping_bajo_demanda(db: Session, consulta: str, max_nuevos: int = 3) 
                     ).json()
                     prods_cp = rcp.get("resources", {}).get("results", {}).get("products", [])
                     for pcp in prods_cp:
-                        if pcp.get("url") and coincide_libro_estricto(q_limpio_tienda, f"{pcp.get('title', '')} {pcp.get('url', '')}"):
-                            url_cp = "https://contrapunto.cl" + pcp["url"].split("?")[0]
+                        url_path_cp = (pcp.get("url") or "").split("?")[0]
+                        if url_path_cp and coincide_libro_estricto(q_limpio_tienda, f"{pcp.get('title', '')} {url_path_cp}"):
+                            url_cp = "https://contrapunto.cl" + url_path_cp
                             p_raw = normalizar_precio_clp(pcp.get("price"))
                             if p_raw > 2000:
                                 precio_cp = p_raw
@@ -306,12 +307,12 @@ def mini_scraping_bajo_demanda(db: Session, consulta: str, max_nuevos: int = 3) 
                         headers=HEADERS,
                         timeout=3,
                     )
-                    if "/producto/" in rfc.url and coincide_libro_estricto(q_limpio_tienda, rfc.url):
-                        url_fc = rfc.url
+                    if "/producto/" in rfc.url and coincide_libro_estricto(q_limpio_tienda, rfc.url.split("?")[0]):
+                        url_fc = rfc.url.split("?")[0]
                     else:
                         sfc = BeautifulSoup(rfc.text, "html.parser")
                         for afc in sfc.select("a[href*='/producto/']"):
-                            href_fc = afc.get("href", "")
+                            href_fc = (afc.get("href") or "").split("?")[0]
                             txt_fc = afc.get_text(" ", strip=True)
                             if href_fc and coincide_libro_estricto(q_limpio_tienda, f"{txt_fc} {href_fc}"):
                                 url_fc = href_fc
@@ -329,7 +330,7 @@ def mini_scraping_bajo_demanda(db: Session, consulta: str, max_nuevos: int = 3) 
                     )
                     sant = BeautifulSoup(rant.text, "html.parser")
                     for aant in sant.select("a.product-item-link[href]"):
-                        href_ant = aant.get("href", "")
+                        href_ant = (aant.get("href") or "").split("?")[0]
                         txt_ant = aant.get_text(" ", strip=True)
                         if href_ant and coincide_libro_estricto(q_limpio_tienda, f"{txt_ant} {href_ant}"):
                             url_ant = href_ant
@@ -347,9 +348,10 @@ def mini_scraping_bajo_demanda(db: Session, consulta: str, max_nuevos: int = 3) 
                     ).json()
                     prods_gl = rgl.get("resources", {}).get("results", {}).get("products", [])
                     for pgl in prods_gl:
-                        t_gl = f"{pgl.get('title', '')} {pgl.get('url', '')}"
-                        if pgl.get("available") and pgl.get("url") and coincide_libro_estricto(q_limpio_tienda, t_gl):
-                            url_gl = "https://www.greenlibros.com" + pgl["url"].split("?")[0]
+                        url_path_gl = (pgl.get("url") or "").split("?")[0]
+                        t_gl = f"{pgl.get('title', '')} {url_path_gl}"
+                        if pgl.get("available") and url_path_gl and coincide_libro_estricto(q_limpio_tienda, t_gl):
+                            url_gl = "https://www.greenlibros.com" + url_path_gl
                             precio_gl = normalizar_precio_clp(pgl.get("price"))
                             break
                 except Exception:
