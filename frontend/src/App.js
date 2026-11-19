@@ -352,7 +352,7 @@ function App() {
   const [mensajeAlerta, setMensajeAlerta] = useState(null);
   const [alertasRegistradas, setAlertasRegistradas] = useState([]);
   const [filtroCorreoAlerta, setFiltroCorreoAlerta] = useState('');
-  const [libroSeleccionadoAlertaId, setLibroSeleccionadoAlertaId] = useState('');
+  const [busquedaLibroAlerta, setBusquedaLibroAlerta] = useState('');
 
   const [metricas, setMetricas] = useState({
     total_libros: 0,
@@ -560,6 +560,7 @@ function App() {
         precio_objetivo: precioMetaAlerta ? parseFloat(precioMetaAlerta) : null,
       };
       const res = await axios.post(`${API_URL}/alertas/suscribir`, payload);
+      setFiltroCorreoAlerta(emailAlerta.trim());
       setMensajeAlerta({
         tipo: 'exito',
         texto: res.data.mensaje,
@@ -734,7 +735,7 @@ function App() {
               className={`nav-tab-btn ${vistaActiva === 'alertas' ? 'active' : ''}`}
               onClick={() => setVistaActiva('alertas')}
             >
-              Alertas de Precio ({alertasRegistradas.length})
+              Alertas de Precio
             </button>
           </nav>
 
@@ -1085,122 +1086,195 @@ function App() {
             <div className="hero-search-section" style={{ marginBottom: '1.5rem' }}>
               <h2>Alertas de Baja de Precio por Correo Electrónico</h2>
               <p>
-                Recibe una notificación automática en tu correo cuando el libro que buscas alcance tu precio objetivo en cualquiera de las 5 librerías chilenas monitoreadas.
+                Busca el libro que te interesa, define cuánto quieres pagar en CLP y recibe un correo automático apenas alguna de las 5 librerías chilenas baje a ese precio.
               </p>
+
+              {/* Buscador de libros para configurar una alerta (reemplaza la lista desplegable) */}
+              <div className="search-bar" style={{ marginTop: '1.1rem' }}>
+                <div className="search-input-wrapper">
+                  <IconSearch />
+                  <input
+                    type="text"
+                    placeholder="Busca un libro por título, autor o ISBN para crear una alerta (ej: Hábitos Atómicos, 1984, Cien años)..."
+                    value={busquedaLibroAlerta}
+                    onChange={(e) => setBusquedaLibroAlerta(e.target.value)}
+                  />
+                </div>
+                {busquedaLibroAlerta && (
+                  <button
+                    type="button"
+                    className="btn-clear"
+                    onClick={() => setBusquedaLibroAlerta('')}
+                  >
+                    Limpiar
+                  </button>
+                )}
+              </div>
             </div>
 
-            {/* Tarjeta para crear una nueva alerta desde esta misma sección */}
-            <div className="action-card" style={{ marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
-              <div className="action-card-text">
-                <h3>Configurar una nueva alerta de precio</h3>
-                <p>Selecciona un libro del catálogo para definir tu precio objetivo en CLP y tu correo electrónico.</p>
+            {/* Grilla visual de libros encontrados para activar alerta con un clic */}
+            <div className="db-table-card" style={{ marginBottom: '1.75rem' }}>
+              <div className="db-table-header">
+                <div>
+                  <h3>1. Selecciona el libro que deseas monitorear</h3>
+                  <p className="db-table-hint">
+                    {busquedaLibroAlerta.trim()
+                      ? `Resultados para "${busquedaLibroAlerta}": haz clic en "Configurar Alerta" en el libro que buscas.`
+                      : 'Mostrando libros destacados del catálogo. Usa el buscador de arriba para encontrar cualquier título.'}
+                  </p>
+                </div>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                <select
-                  className="filter-select"
-                  value={libroSeleccionadoAlertaId}
-                  onChange={(e) => setLibroSeleccionadoAlertaId(e.target.value)}
-                  style={{ minWidth: '250px' }}
-                >
-                  <option value="">Selecciona un libro del catálogo...</option>
-                  {libros.map((lib) => (
-                    <option key={lib.id} value={lib.id}>
-                      {lib.titulo} ({formatearPrecio(lib.mejor_precio)})
-                    </option>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))',
+                  gap: '1rem',
+                  padding: '0.5rem 0',
+                }}
+              >
+                {libros
+                  .filter((lib) => {
+                    const q = busquedaLibroAlerta.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      (lib.titulo || '').toLowerCase().includes(q) ||
+                      (lib.autor || '').toLowerCase().includes(q) ||
+                      (lib.isbn || '').toLowerCase().includes(q)
+                    );
+                  })
+                  .slice(0, 6)
+                  .map((lib) => (
+                    <div
+                      key={lib.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.9rem',
+                        background: 'rgba(15, 23, 42, 0.65)',
+                        border: '1px solid #1e293b',
+                        borderRadius: '10px',
+                        padding: '0.85rem',
+                      }}
+                    >
+                      {lib.imagen_url && (
+                        <img
+                          src={lib.imagen_url}
+                          alt={lib.titulo}
+                          style={{
+                            width: '54px',
+                            height: '78px',
+                            objectFit: 'cover',
+                            borderRadius: '6px',
+                            flexShrink: 0,
+                          }}
+                        />
+                      )}
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontWeight: 700, color: '#f8fafc', fontSize: '0.93rem', marginBottom: '0.18rem' }}>
+                          {lib.titulo}
+                        </div>
+                        <div style={{ color: '#94a3b8', fontSize: '0.8rem', marginBottom: '0.35rem' }}>
+                          {lib.autor}
+                        </div>
+                        <div style={{ color: '#38bdf8', fontSize: '0.82rem', fontWeight: 600, marginBottom: '0.55rem' }}>
+                          Mejor precio hoy: {formatearPrecio(lib.mejor_precio)} ({lib.tienda_mejor_precio})
+                        </div>
+                        <button
+                          type="button"
+                          className="btn-card-alert"
+                          style={{ width: '100%', justifyContent: 'center', padding: '0.42rem 0.65rem' }}
+                          onClick={() => handleAbrirModalAlerta(lib)}
+                        >
+                          <IconBell /> Configurar Alerta
+                        </button>
+                      </div>
+                    </div>
                   ))}
-                </select>
-                <button
-                  type="button"
-                  className="btn-action"
-                  onClick={() => {
-                    const libObj = libros.find((l) => String(l.id) === String(libroSeleccionadoAlertaId)) || libros[0];
-                    if (libObj) handleAbrirModalAlerta(libObj);
-                  }}
-                >
-                  <IconBell /> Crear Alerta de Precio
-                </button>
               </div>
             </div>
 
-            {/* Tabla de Alertas de Precio con filtro por correo */}
+            {/* Consulta de alertas activas ingresando el correo del lector (privado por correo) */}
             <div className="db-table-card" style={{ marginBottom: '1.5rem' }}>
               <div className="db-table-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
                 <div>
-                  <h3>Mis Suscripciones de Alertas Activas</h3>
+                  <h3>2. Consultar o cancelar mis alertas activas</h3>
                   <p className="db-table-hint">
-                    Filtra por tu correo electrónico para consultar el estado de tus libros monitoreados o cancelar una suscripción.
+                    Ingresa tu correo electrónico para ver únicamente las alertas que tú has registrado.
                   </p>
                 </div>
-                <div>
+                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
                   <input
-                    type="text"
+                    type="email"
                     className="filter-select"
-                    placeholder="Filtrar por correo electrónico..."
+                    placeholder="Escribe tu correo (ej: lector@correo.cl)..."
                     value={filtroCorreoAlerta}
                     onChange={(e) => setFiltroCorreoAlerta(e.target.value)}
-                    style={{ minWidth: '240px', padding: '0.45rem 0.75rem' }}
+                    style={{ minWidth: '280px', padding: '0.5rem 0.85rem' }}
                   />
                 </div>
               </div>
-              <div className="table-responsive">
-                <table className="custom-table compact">
-                  <thead>
-                    <tr>
-                      <th>N°</th>
-                      <th>Libro Monitoreado</th>
-                      <th>Correo del Lector</th>
-                      <th>Meta de Precio</th>
-                      <th>Estado / Notificación</th>
-                      <th>Acción</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {alertasRegistradas.filter((al) =>
-                      !filtroCorreoAlerta.trim() ||
-                      (al.email || '').toLowerCase().includes(filtroCorreoAlerta.trim().toLowerCase()) ||
-                      (al.titulo || '').toLowerCase().includes(filtroCorreoAlerta.trim().toLowerCase())
-                    ).length === 0 ? (
+
+              {!filtroCorreoAlerta.trim() ? (
+                <div style={{ textAlign: 'center', color: '#94a3b8', padding: '1.75rem 1rem' }}>
+                  Escribe tu correo electrónico en el recuadro de la derecha para consultar el estado de tus alertas registradas (o configura una nueva alerta arriba).
+                </div>
+              ) : (
+                <div className="table-responsive">
+                  <table className="custom-table compact">
+                    <thead>
                       <tr>
-                        <td colSpan="6" style={{ textAlign: 'center', color: '#94a3b8', padding: '1.5rem' }}>
-                          No hay alertas registradas para este filtro. Puedes activar una arriba o desde cualquier libro del catálogo.
-                        </td>
+                        <th>N°</th>
+                        <th>Libro Monitoreado</th>
+                        <th>Correo del Lector</th>
+                        <th>Meta de Precio</th>
+                        <th>Estado / Notificación</th>
+                        <th>Acción</th>
                       </tr>
-                    ) : (
-                      alertasRegistradas
-                        .filter((al) =>
-                          !filtroCorreoAlerta.trim() ||
-                          (al.email || '').toLowerCase().includes(filtroCorreoAlerta.trim().toLowerCase()) ||
-                          (al.titulo || '').toLowerCase().includes(filtroCorreoAlerta.trim().toLowerCase())
-                        )
-                        .map((al, idx) => (
-                          <tr key={al.id}>
-                            <td>#{idx + 1}</td>
-                            <td><strong>{al.titulo}</strong></td>
-                            <td>{al.email}</td>
-                            <td>{al.precio_objetivo ? formatearPrecio(al.precio_objetivo) : 'Cualquier baja'}</td>
-                            <td>
-                              <span className={`price-delta ${al.notificada ? 'delta-down' : ''}`}>
-                                {al.notificada ? 'Notificada por Email' : 'Monitoreando'}
-                              </span>
-                              {al.ultimo_mensaje && (
-                                <span className="subtext" style={{ marginTop: '0.2rem' }}>{al.ultimo_mensaje}</span>
-                              )}
-                            </td>
-                            <td>
-                              <button
-                                type="button"
-                                className="btn-inline-cancel"
-                                onClick={() => handleEliminarAlerta(al.id)}
-                              >
-                                Eliminar
-                              </button>
-                            </td>
-                          </tr>
-                        ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {alertasRegistradas.filter((al) =>
+                        (al.email || '').toLowerCase().includes(filtroCorreoAlerta.trim().toLowerCase())
+                      ).length === 0 ? (
+                        <tr>
+                          <td colSpan="6" style={{ textAlign: 'center', color: '#94a3b8', padding: '1.5rem' }}>
+                            No se encontraron alertas registradas para <strong>{filtroCorreoAlerta}</strong>.
+                          </td>
+                        </tr>
+                      ) : (
+                        alertasRegistradas
+                          .filter((al) =>
+                            (al.email || '').toLowerCase().includes(filtroCorreoAlerta.trim().toLowerCase())
+                          )
+                          .map((al, idx) => (
+                            <tr key={al.id}>
+                              <td>#{idx + 1}</td>
+                              <td><strong>{al.titulo}</strong></td>
+                              <td>{al.email}</td>
+                              <td>{al.precio_objetivo ? formatearPrecio(al.precio_objetivo) : 'Cualquier baja'}</td>
+                              <td>
+                                <span className={`price-delta ${al.notificada ? 'delta-down' : ''}`}>
+                                  {al.notificada ? 'Notificada por Email' : 'Monitoreando'}
+                                </span>
+                                {al.ultimo_mensaje && (
+                                  <span className="subtext" style={{ marginTop: '0.2rem' }}>{al.ultimo_mensaje}</span>
+                                )}
+                              </td>
+                              <td>
+                                <button
+                                  type="button"
+                                  className="btn-inline-cancel"
+                                  onClick={() => handleEliminarAlerta(al.id)}
+                                >
+                                  Cancelar alerta
+                                </button>
+                              </td>
+                            </tr>
+                          ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </section>
         ) : (
