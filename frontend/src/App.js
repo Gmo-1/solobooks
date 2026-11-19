@@ -73,8 +73,7 @@ const COLORES_TIENDA = {
   antartica: '#f59e0b',
   'feria chilena del libro': '#10b981',
   contrapunto: '#ec4899',
-  'apple books chile': '#8b5cf6',
-  'ebooks patagonia': '#8b5cf6',
+  'green libros': '#8b5cf6',
 };
 
 const obtenerClaseTienda = (nombre = '') => {
@@ -83,7 +82,7 @@ const obtenerClaseTienda = (nombre = '') => {
   if (n.includes('antartica')) return 'antartica';
   if (n.includes('feria')) return 'feria';
   if (n.includes('contrapunto')) return 'contrapunto';
-  if (n.includes('apple') || n.includes('patagonia') || n.includes('ebook')) return 'patagonia';
+  if (n.includes('green') || n.includes('patagonia')) return 'patagonia';
   return 'buscalibre';
 };
 
@@ -705,7 +704,7 @@ function App() {
 
   const opcionesTiendas = listaTiendas.length > 0
     ? listaTiendas.map((t) => t.nombre)
-    : ['Buscalibre', 'Antartica', 'Feria Chilena del Libro', 'Contrapunto', 'Apple Books Chile'];
+    : ['Buscalibre', 'Antartica', 'Feria Chilena del Libro', 'Contrapunto', 'Green Libros'];
 
   return (
     <div className="app-layout">
@@ -1103,7 +1102,7 @@ function App() {
               <div className="action-card-text">
                 <h3>Sincronización Multi-Tienda (5 Librerías Chilenas)</h3>
                 <p>
-                  Ejecuta el orquestador de web scraping sobre <strong>Buscalibre</strong>, <strong>Antártica</strong>, <strong>Feria Chilena del Libro</strong>, <strong>Contrapunto</strong> y <strong>Apple Books Chile</strong> (físico y digital) y evalúa las alertas de baja de precio.
+                  Ejecuta el orquestador de web scraping sobre <strong>Buscalibre</strong>, <strong>Antártica</strong>, <strong>Feria Chilena del Libro</strong>, <strong>Contrapunto</strong> y <strong>Green Libros</strong> y evalúa las alertas de baja de precio.
                 </p>
               </div>
               <button

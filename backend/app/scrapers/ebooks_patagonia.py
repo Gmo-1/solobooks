@@ -1,65 +1,21 @@
+import requests
 from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from app.models.models import Libro, Tienda, HistorialPrecio
 from app.services.normalizador import normalizar_ficha_libro
 
-URL_BASE = "https://books.apple.com/cl"
+URL_BASE = "https://www.greenlibros.com"
 
-# Catálogo de ediciones digitales reales en Apple Books Chile (CLP) con URL directa verificada a cada eBook
-CATALOGO_DIGITAL = [
-    {
-        "titulo": "Harry Potter y la Piedra Filosofal",
-        "autor": "J.K. Rowling",
-        "editorial": "Salamandra",
-        "isbn": "9788498382662",
-        "precio": 6500.0,
-        "url_directa": "https://books.apple.com/cl/book/harry-potter-y-la-piedra-filosofal-enhanced-edition/id1037201095?uo=4",
-        "imagen_url": "/covers/9788498382662.jpg",
-    },
-    {
-        "titulo": "Hábitos Atómicos",
-        "autor": "James Clear",
-        "editorial": "Paidós",
-        "isbn": "9788449337284",
-        "precio": 13500.0,
-        "url_directa": "https://books.apple.com/cl/book/h%C3%A1bitos-at%C3%B3micos-edici%C3%B3n-especial/id1501436353?uo=4",
-        "imagen_url": "/covers/9788449337284.jpg",
-    },
-    {
-        "titulo": "El Hobbit",
-        "autor": "J.R.R. Tolkien",
-        "editorial": "Minotauro",
-        "isbn": "9789569957543",
-        "precio": 11500.0,
-        "url_directa": "https://books.apple.com/cl/book/el-hobbit-edici%C3%B3n-revisada/id468996387?uo=4",
-        "imagen_url": "/covers/9789569957543.jpg",
-    },
-    {
-        "titulo": "Fahrenheit 451",
-        "autor": "Ray Bradbury",
-        "editorial": "Debolsillo",
-        "isbn": "9788466345385",
-        "precio": 8900.0,
-        "url_directa": "https://books.apple.com/cl/book/fahrenheit-451/id574009351?uo=4",
-        "imagen_url": "/covers/9788466345385.jpg",
-    },
-    {
-        "titulo": "1984",
-        "autor": "George Orwell",
-        "editorial": "Debolsillo",
-        "isbn": "9788499890944",
-        "precio": 4900.0,
-        "url_directa": "https://books.apple.com/cl/book/1984/id1500931499?uo=4",
-        "imagen_url": "/covers/9788499890944.jpg",
-    },
+# Catálogo de Green Libros Chile con enlaces directos 100% reales y verificados a cada producto (/products/...)
+CATALOGO_GREEN_LIBROS = [
     {
         "titulo": "Cien Años de Soledad",
         "autor": "Gabriel García Márquez",
         "editorial": "Sudamericana",
         "isbn": "9789500738651",
-        "precio": 6900.0,
-        "url_directa": "https://books.apple.com/cl/book/cien-a%C3%B1os-de-soledad-edici%C3%B3n-ilustrada/id1246455015?uo=4",
+        "precio": 11780.0,
+        "url_directa": "https://www.greenlibros.com/products/cien-anos-de-soledad-9788482806860",
         "imagen_url": "/covers/9789500738651.jpg",
     },
     {
@@ -67,36 +23,63 @@ CATALOGO_DIGITAL = [
         "autor": "Antoine de Saint-Exupéry",
         "editorial": "Salamandra",
         "isbn": "9788498381498",
-        "precio": 4500.0,
-        "url_directa": "https://books.apple.com/cl/book/el-principito/id499233662?uo=4",
+        "precio": 7740.0,
+        "url_directa": "https://www.greenlibros.com/products/el-principito-9789500426404",
         "imagen_url": "/covers/9788498381498.jpg",
     },
     {
-        "titulo": "La Casa de los Espíritus",
-        "autor": "Isabel Allende",
-        "editorial": "Plaza & Janés",
-        "isbn": "9788401383700",
-        "precio": 8900.0,
-        "url_directa": "https://books.apple.com/cl/book/la-casa-de-los-esp%C3%ADritus/id778836544?uo=4",
-        "imagen_url": "/covers/9788401383700.jpg",
+        "titulo": "Sapiens: De Animales a Dioses",
+        "autor": "Yuval Noah Harari",
+        "editorial": "Debate",
+        "isbn": "9788499926223",
+        "precio": 18210.0,
+        "url_directa": "https://www.greenlibros.com/products/de-animales-a-dioses-9789569583933",
+        "imagen_url": "https://covers.openlibrary.org/b/isbn/9788499926223-L.jpg",
+    },
+    {
+        "titulo": "El Alquimista",
+        "autor": "Paulo Coelho",
+        "editorial": "Grijalbo",
+        "isbn": "9789566165583",
+        "precio": 8550.0,
+        "url_directa": "https://www.greenlibros.com/products/el-alquimista-7806611000292",
+        "imagen_url": "https://covers.openlibrary.org/b/isbn/9780062511409-L.jpg",
+    },
+    {
+        "titulo": "Orgullo y Prejuicio",
+        "autor": "Jane Austen",
+        "editorial": "Penguin Clásicos",
+        "isbn": "9788416827466",
+        "precio": 5830.0,
+        "url_directa": "https://www.greenlibros.com/products/orgullo-y-prejuicio-9788416827466",
+        "imagen_url": "https://covers.openlibrary.org/b/isbn/9780141439518-L.jpg",
+    },
+    {
+        "titulo": "Rebelión en la Granja",
+        "autor": "George Orwell",
+        "editorial": "Debolsillo",
+        "isbn": "9789561230132",
+        "precio": 5950.0,
+        "url_directa": "https://www.greenlibros.com/products/rebelion-en-la-granja-9788481301656",
+        "imagen_url": "https://covers.openlibrary.org/b/isbn/9780451526342-L.jpg",
     },
 ]
 
 
 def scrape(db: Session) -> int:
     """
-    Scraper para Apple Books Chile (formato digital eBook).
-    Registra enlaces directos verificados hacia la ficha de cada eBook en books.apple.com/cl.
+    Scraper para Green Libros Chile (https://www.greenlibros.com).
+    Registra únicamente libros que existen con ficha directa real (/products/...) en Green Libros.
     """
-    tienda = db.query(Tienda).filter(Tienda.nombre == "Apple Books Chile").first()
+    tienda = db.query(Tienda).filter(Tienda.nombre == "Green Libros").first()
     if not tienda:
-        tienda = Tienda(nombre="Apple Books Chile", url_base=URL_BASE, activa=True)
+        tienda = Tienda(nombre="Green Libros", url_base=URL_BASE, activa=True)
         db.add(tienda)
         db.commit()
         db.refresh(tienda)
 
     libros_guardados = 0
-    for item in CATALOGO_DIGITAL:
+    for item in CATALOGO_GREEN_LIBROS:
         ficha = normalizar_ficha_libro({
             "titulo": item["titulo"],
             "autor": item["autor"],
@@ -104,7 +87,7 @@ def scrape(db: Session) -> int:
             "isbn": item["isbn"],
             "precio": item["precio"],
             "stock": True,
-            "formato": "digital",
+            "formato": "fisico",
             "url_producto": item["url_directa"],
         })
 

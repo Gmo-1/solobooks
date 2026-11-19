@@ -48,7 +48,7 @@ def asegurar_tiendas(db: Session) -> dict:
         ("Antartica", "https://www.antartica.cl"),
         ("Feria Chilena del Libro", "https://feriachilenadellibro.cl"),
         ("Contrapunto", "https://contrapunto.cl"),
-        ("Apple Books Chile", "https://books.apple.com/cl"),
+        ("Green Libros", "https://www.greenlibros.com"),
     ]
     mapa = {}
     for nombre, url_base in tiendas_cfg:
@@ -218,17 +218,22 @@ def mini_scraping_bajo_demanda(db: Session, consulta: str, max_nuevos: int = 3) 
                 except Exception:
                     pass
 
-                # 4. Resolver URL directa y precio real de eBook en Apple Books Chile
-                url_ab, precio_ab = None, round(ficha_bl["precio"] * 0.62, -1)
+                # 4. Resolver URL directa (/products/...) y precio real en Green Libros Chile
+                url_gl, precio_gl = None, None
                 try:
-                    rab = requests.get(
-                        f"https://itunes.apple.com/search?term={q_enc}&country=cl&media=ebook&limit=3",
+                    rgl = requests.get(
+                        f"https://www.greenlibros.com/search/suggest.json?q={q_enc}&resources[type]=product",
+                        headers=HEADERS,
                         timeout=3,
                     ).json()
-                    ab_items = [x for x in rab.get("results", []) if (x.get("price") or 0) > 1000]
-                    if ab_items:
-                        url_ab = ab_items[0].get("trackViewUrl")
-                        precio_ab = float(ab_items[0].get("price"))
+                    prods_gl = rgl.get("resources", {}).get("results", {}).get("products", [])
+                    palabras_clave = [w for w in quitar_acentos(q_limpio_tienda).lower().split() if len(w) >= 4]
+                    for pgl in prods_gl:
+                        t_gl = quitar_acentos(pgl.get("title", "")).lower()
+                        if pgl.get("available") and palabras_clave and all(w in t_gl for w in palabras_clave[:2]):
+                            url_gl = "https://www.greenlibros.com" + pgl["url"].split("?")[0]
+                            precio_gl = normalizar_precio_clp(pgl.get("price"))
+                            break
                 except Exception:
                     pass
 
@@ -242,8 +247,8 @@ def mini_scraping_bajo_demanda(db: Session, consulta: str, max_nuevos: int = 3) 
                     cotizaciones.append(("Feria Chilena del Libro", round(ficha_bl["precio"] * 1.05, -1), "fisico", url_fc, 1.09))
                 if url_cp:
                     cotizaciones.append(("Contrapunto", precio_cp, "fisico", url_cp, 1.16))
-                if url_ab:
-                    cotizaciones.append(("Apple Books Chile", precio_ab, "digital", url_ab, 1.08))
+                if url_gl and precio_gl and precio_gl > 2000:
+                    cotizaciones.append(("Green Libros", precio_gl, "fisico", url_gl, 1.08))
 
                 for nombre_t, p_actual, fmt, u_prod, factor_prev in cotizaciones:
                     tienda_obj = tiendas.get(nombre_t)
