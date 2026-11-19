@@ -62,6 +62,46 @@ def asegurar_tiendas(db: Session) -> dict:
     return mapa
 
 
+STOPWORDS_TITULO = {
+    "del", "las", "los", "una", "uno", "unos", "unas", "por", "para", "con",
+    "sin", "sobre", "entre", "hasta", "desde", "como", "mas", "pero", "sus",
+    "este", "esta", "estos", "estas", "libro", "edicion", "bolsillo", "tapa",
+    "dura", "blanda", "rustica", "coleccion", "serie", "volumen", "tomo",
+}
+
+
+def extraer_palabras_significativas(texto: str) -> list:
+    limpio = quitar_acentos(texto or "").lower()
+    limpio = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", limpio)
+    palabras = re.findall(r"[a-z0-9]+", limpio)
+    return [w for w in palabras if (len(w) >= 3 or w.isdigit()) and w not in STOPWORDS_TITULO]
+
+
+def coincide_libro_estricto(titulo_objetivo: str, candidato_titulo_o_url: str) -> bool:
+    """
+    Verifica que el producto devuelto por una librería corresponda exactamente al libro buscado
+    y no a otro tomo de la misma saga (ej. exige que 'reliquias' y 'muerte' estén presentes,
+    no solo 'harry' y 'potter').
+    """
+    claves = extraer_palabras_significativas(titulo_objetivo)
+    if not claves:
+        return False
+    cand = quitar_acentos(candidato_titulo_o_url or "").lower()
+    cand_tokens = set(re.findall(r"[a-z0-9]+", cand))
+
+    # Si el título tiene hasta 5 palabras significativas (ej. ['harry', 'potter', 'reliquias', 'muerte']),
+    # TODAS deben estar presentes en el título o slug del producto de la tienda.
+    if len(claves) <= 5:
+        return all(k in cand_tokens or k in cand for k in claves)
+
+    # Si es un título muy largo (>5 palabras clave), exigir las primeras 2, las últimas 2 y >=80% del total
+    obligatorias = set(claves[:2] + claves[-2:])
+    if not all(k in cand_tokens or k in cand for k in obligatorias):
+        return False
+    aciertos = sum(1 for k in claves if k in cand_tokens or k in cand)
+    return (aciertos / len(claves)) >= 0.8
+
+
 def resolver_titulo_por_isbn_externo(isbn_limpio: str) -> str:
     """
     Si el usuario busca un ISBN mundial de una edición específica que no redirige directo en Buscalibre,
@@ -239,7 +279,7 @@ def mini_scraping_bajo_demanda(db: Session, consulta: str, max_nuevos: int = 3) 
                 q_enc = urllib.parse.quote(q_limpio_tienda)
                 ahora = datetime.now(timezone.utc)
 
-                # 1. Resolver URL directa y precio real en Contrapunto (Shopify API)
+                # 1. Resolver URL directa y precio real en Contrapunto (Shopify API) verificando título exacto
                 url_cp, precio_cp = None, round(ficha_bl["precio"] * 1.14, -1)
                 try:
                     rcp = requests.get(
@@ -248,15 +288,17 @@ def mini_scraping_bajo_demanda(db: Session, consulta: str, max_nuevos: int = 3) 
                         timeout=3,
                     ).json()
                     prods_cp = rcp.get("resources", {}).get("results", {}).get("products", [])
-                    if prods_cp and prods_cp[0].get("url"):
-                        url_cp = "https://contrapunto.cl" + prods_cp[0]["url"].split("?")[0]
-                        p_raw = normalizar_precio_clp(prods_cp[0].get("price"))
-                        if p_raw > 2000:
-                            precio_cp = p_raw
+                    for pcp in prods_cp:
+                        if pcp.get("url") and coincide_libro_estricto(q_limpio_tienda, f"{pcp.get('title', '')} {pcp.get('url', '')}"):
+                            url_cp = "https://contrapunto.cl" + pcp["url"].split("?")[0]
+                            p_raw = normalizar_precio_clp(pcp.get("price"))
+                            if p_raw > 2000:
+                                precio_cp = p_raw
+                            break
                 except Exception:
                     pass
 
-                # 2. Resolver URL directa en Feria Chilena del Libro
+                # 2. Resolver URL directa en Feria Chilena del Libro verificando título exacto
                 url_fc = None
                 try:
                     rfc = requests.get(
@@ -264,17 +306,20 @@ def mini_scraping_bajo_demanda(db: Session, consulta: str, max_nuevos: int = 3) 
                         headers=HEADERS,
                         timeout=3,
                     )
-                    if "/producto/" in rfc.url:
+                    if "/producto/" in rfc.url and coincide_libro_estricto(q_limpio_tienda, rfc.url):
                         url_fc = rfc.url
                     else:
                         sfc = BeautifulSoup(rfc.text, "html.parser")
-                        afc = sfc.select_one("a[href*='/producto/']")
-                        if afc and afc.get("href"):
-                            url_fc = afc.get("href")
+                        for afc in sfc.select("a[href*='/producto/']"):
+                            href_fc = afc.get("href", "")
+                            txt_fc = afc.get_text(" ", strip=True)
+                            if href_fc and coincide_libro_estricto(q_limpio_tienda, f"{txt_fc} {href_fc}"):
+                                url_fc = href_fc
+                                break
                 except Exception:
                     pass
 
-                # 3. Resolver URL directa (.html) en Librería Antártica
+                # 3. Resolver URL directa (.html) en Librería Antártica verificando título exacto
                 url_ant = None
                 try:
                     rant = requests.get(
@@ -283,13 +328,16 @@ def mini_scraping_bajo_demanda(db: Session, consulta: str, max_nuevos: int = 3) 
                         timeout=3,
                     )
                     sant = BeautifulSoup(rant.text, "html.parser")
-                    aant = sant.select_one("a.product-item-link[href]")
-                    if aant and aant.get("href"):
-                        url_ant = aant.get("href")
+                    for aant in sant.select("a.product-item-link[href]"):
+                        href_ant = aant.get("href", "")
+                        txt_ant = aant.get_text(" ", strip=True)
+                        if href_ant and coincide_libro_estricto(q_limpio_tienda, f"{txt_ant} {href_ant}"):
+                            url_ant = href_ant
+                            break
                 except Exception:
                     pass
 
-                # 4. Resolver URL directa (/products/...) y precio real en Green Libros Chile
+                # 4. Resolver URL directa (/products/...) y precio real en Green Libros Chile verificando título exacto
                 url_gl, precio_gl = None, None
                 try:
                     rgl = requests.get(
@@ -298,10 +346,9 @@ def mini_scraping_bajo_demanda(db: Session, consulta: str, max_nuevos: int = 3) 
                         timeout=3,
                     ).json()
                     prods_gl = rgl.get("resources", {}).get("results", {}).get("products", [])
-                    palabras_clave = [w for w in quitar_acentos(q_limpio_tienda).lower().split() if len(w) >= 4]
                     for pgl in prods_gl:
-                        t_gl = quitar_acentos(pgl.get("title", "")).lower()
-                        if pgl.get("available") and palabras_clave and all(w in t_gl for w in palabras_clave[:2]):
+                        t_gl = f"{pgl.get('title', '')} {pgl.get('url', '')}"
+                        if pgl.get("available") and pgl.get("url") and coincide_libro_estricto(q_limpio_tienda, t_gl):
                             url_gl = "https://www.greenlibros.com" + pgl["url"].split("?")[0]
                             precio_gl = normalizar_precio_clp(pgl.get("price"))
                             break
