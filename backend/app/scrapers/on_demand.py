@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.models.models import Libro, Tienda, HistorialPrecio
 from app.services.normalizador import normalizar_ficha_libro, normalizar_precio_clp, quitar_acentos
+from app.services.buscador_ia import verificar_identidad_libro_ia
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
@@ -63,7 +64,7 @@ def asegurar_tiendas(db: Session) -> dict:
 
 
 STOPWORDS_TITULO = {
-    "del", "las", "los", "una", "uno", "unos", "unas", "por", "para", "con",
+    "que", "del", "las", "los", "una", "uno", "unos", "unas", "por", "para", "con",
     "sin", "sobre", "entre", "hasta", "desde", "como", "mas", "pero", "sus",
     "este", "esta", "estos", "estas", "libro", "edicion", "bolsillo", "tapa",
     "dura", "blanda", "rustica", "coleccion", "serie", "volumen", "tomo",
@@ -79,27 +80,11 @@ def extraer_palabras_significativas(texto: str) -> list:
 
 def coincide_libro_estricto(titulo_objetivo: str, candidato_titulo_o_url: str) -> bool:
     """
-    Verifica que el producto devuelto por una librería corresponda exactamente al libro buscado
-    y no a otro tomo de la misma saga (ej. exige que 'reliquias' y 'muerte' estén presentes,
-    no solo 'harry' y 'potter').
+    Delega la verificación al motor de Inteligencia Artificial (verificar_identidad_libro_ia en scikit-learn),
+    que vectoriza con TfidfVectorizer y calcula cosine_similarity + validación discriminativa de tokens
+    para asegurar que el enlace devuelto por cada tienda corresponda exactamente al mismo libro.
     """
-    claves = extraer_palabras_significativas(titulo_objetivo)
-    if not claves:
-        return False
-    cand = quitar_acentos(candidato_titulo_o_url or "").lower()
-    cand_tokens = set(re.findall(r"[a-z0-9]+", cand))
-
-    # Si el título tiene hasta 5 palabras significativas (ej. ['harry', 'potter', 'reliquias', 'muerte']),
-    # TODAS deben estar presentes en el título o slug del producto de la tienda.
-    if len(claves) <= 5:
-        return all(k in cand_tokens or k in cand for k in claves)
-
-    # Si es un título muy largo (>5 palabras clave), exigir las primeras 2, las últimas 2 y >=80% del total
-    obligatorias = set(claves[:2] + claves[-2:])
-    if not all(k in cand_tokens or k in cand for k in obligatorias):
-        return False
-    aciertos = sum(1 for k in claves if k in cand_tokens or k in cand)
-    return (aciertos / len(claves)) >= 0.8
+    return verificar_identidad_libro_ia(titulo_objetivo, candidato_titulo_o_url)
 
 
 def resolver_titulo_por_isbn_externo(isbn_limpio: str) -> str:
@@ -192,6 +177,8 @@ def mini_scraping_bajo_demanda(db: Session, consulta: str, max_nuevos: int = 3) 
             if es_busqueda_isbn and boxes:
                 boxes.sort(key=lambda bx: 0 if posible_isbn in str(bx) else 1)
 
+            palabras_consulta_usuario = [] if es_busqueda_isbn else extraer_palabras_significativas(q_limpia)
+
             for b in boxes:
                 if len(nuevos_libros) >= max_nuevos:
                     break
@@ -207,6 +194,12 @@ def mini_scraping_bajo_demanda(db: Session, consulta: str, max_nuevos: int = 3) 
 
                 author_el = b.select_one(".autor")
                 autor_raw = author_el.get_text(strip=True) if author_el else "Autor Verificado"
+
+                # Verificar que el libro de Buscalibre contenga todas las palabras significativas que buscó el usuario
+                if palabras_consulta_usuario:
+                    texto_titulo_autor = quitar_acentos(f"{titulo_raw} {autor_raw}").lower()
+                    if not all(w in texto_titulo_autor for w in palabras_consulta_usuario):
+                        continue
 
                 meta_el = b.select_one(".metas")
                 meta_raw = meta_el.get_text(" ", strip=True) if meta_el else "Edición Estándar"
@@ -244,16 +237,16 @@ def mini_scraping_bajo_demanda(db: Session, consulta: str, max_nuevos: int = 3) 
                     "url_producto": url_prod_bl,
                 })
 
-                # Verificar si ya existe por ISBN o por título normalizado
+                # Verificar si ya existe por ISBN o por título normalizado (sin distinguir tildes)
                 existente = None
                 if ficha_bl["isbn"]:
                     existente = db.query(Libro).filter(Libro.isbn == ficha_bl["isbn"]).first()
                 if not existente:
-                    existente = (
-                        db.query(Libro)
-                        .filter(Libro.titulo.ilike(ficha_bl["titulo"]))
-                        .first()
-                    )
+                    titulo_sin_tilde = quitar_acentos(ficha_bl["titulo"]).lower().strip()
+                    for lib_bd in db.query(Libro).all():
+                        if quitar_acentos(lib_bd.titulo or "").lower().strip() == titulo_sin_tilde:
+                            existente = lib_bd
+                            break
 
                 if existente:
                     if img_url and not existente.imagen_url:

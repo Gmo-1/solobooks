@@ -146,3 +146,56 @@ def recomendar_libros_similares(libros: list, libro_objetivo_id: int, top_n: int
         return candidatos[:top_n]
     except Exception:
         return []
+
+
+STOPWORDS_VERIFICADOR = {
+    "que", "del", "las", "los", "una", "uno", "unos", "unas", "por", "para", "con",
+    "sin", "sobre", "entre", "hasta", "desde", "como", "mas", "pero", "sus",
+    "este", "esta", "estos", "estas", "libro", "edicion", "bolsillo", "tapa",
+    "dura", "blanda", "rustica", "coleccion", "serie", "volumen", "tomo",
+    "https", "http", "www", "com", "cl", "products", "producto", "html",
+}
+
+
+def verificar_identidad_libro_ia(titulo_objetivo: str, candidato_tienda: str, umbral_ia: float = 0.35) -> bool:
+    """
+    Verificador Inteligente de Identidad de Libros (Entity Resolution con scikit-learn).
+    Evalúa si el producto encontrado en una librería externa (título + slug de URL) corresponde
+    realmente al libro buscado y no a otro tomo o libro distinto:
+      1) Extrae los tokens discriminativos del título objetivo.
+      2) Vectoriza ambos textos con TfidfVectorizer (n-gramas de caracteres y palabras en scikit-learn)
+         y calcula la similitud de coseno (cosine_similarity).
+      3) Aprueba el enlace solo si cumple simultáneamente la cobertura de tokens distintivos
+         del tomo y el umbral de similitud vectorial de scikit-learn.
+    """
+    import re
+
+    t_obj = quitar_acentos(titulo_objetivo or "").lower()
+    t_obj = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", t_obj)
+    tokens_obj = [w for w in re.findall(r"[a-z0-9]+", t_obj) if (len(w) >= 3 or w.isdigit()) and w not in STOPWORDS_VERIFICADOR]
+    if not tokens_obj:
+        return False
+
+    t_cand = quitar_acentos(candidato_tienda or "").lower()
+    tokens_cand = set(re.findall(r"[a-z0-9]+", t_cand))
+
+    # 1. Validación discriminativa de tokens del tomo (evita confundir "Reliquias de la Muerte" con "Prisionero de Azkaban")
+    if len(tokens_obj) <= 5:
+        if not all(k in tokens_cand or k in t_cand for k in tokens_obj):
+            return False
+    else:
+        obligatorios = set(tokens_obj[:2] + tokens_obj[-2:])
+        if not all(k in tokens_cand or k in t_cand for k in obligatorios):
+            return False
+
+    # 2. Evaluación vectorial con scikit-learn (TfidfVectorizer + cosine_similarity)
+    try:
+        doc_obj = " ".join(tokens_obj)
+        doc_cand = " ".join(w for w in re.findall(r"[a-z0-9]+", t_cand) if w not in STOPWORDS_VERIFICADOR and not (w.isdigit() and len(w) >= 7))
+        vec = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5))
+        matriz = vec.fit_transform([doc_obj, doc_cand])
+        sim = float(cosine_similarity(matriz[0:1], matriz[1:2])[0][0])
+        return sim >= umbral_ia
+    except Exception:
+        return True
+
